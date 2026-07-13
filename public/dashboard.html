@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Song Bot</title>
+<style>
+  :root { --bg:#121212; --card:#1c1c1e; --line:#333; --text:#fff; --muted:#a0a0a8; --accent:#1db954; --warn:#ffb84d; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem 4rem; display: flex; justify-content: center; }
+  .wrap { width: 100%; max-width: 620px; }
+  h1 { font-size: 1.6rem; margin: 0 0 1.2rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.3rem; margin-bottom: .9rem; }
+  .row { display: flex; align-items: center; gap: .75rem; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; flex: none; }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .label { font-weight: 700; }
+  .state { color: var(--muted); font-size: .9rem; margin-top: .15rem; }
+  .btn { display: inline-block; margin-top: .7rem; padding: .55rem 1.1rem; border-radius: 8px; background: var(--accent); color: #04240f; font-weight: 700; text-decoration: none; border: 0; font-size: .95rem; cursor: pointer; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  .np { color: var(--muted); font-size: .9rem; margin-top: .3rem; }
+  .np b { color: var(--text); }
+  .foot { text-align: center; margin-top: 1.2rem; }
+  .foot a { color: var(--muted); font-size: .85rem; text-decoration: none; }
+  .foot a:hover { color: var(--text); }
+  code { background: #0e0e10; padding: .15rem .45rem; border-radius: 5px; font-size: .85rem; }
+  #copyMsg { color: var(--accent); font-size: .8rem; margin-left: .5rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎵 Song Request Bot</h1>
+
+  <div class="card">
+    <div class="row"><div class="dot" id="tkDot"></div><div>
+      <div class="label">TikTok LIVE</div>
+      <div class="state" id="tkState">Checking...</div>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><div class="dot" id="spDot"></div><div style="flex:1">
+      <div class="label">Spotify</div>
+      <div class="state" id="spState">Checking...</div>
+      <div class="np" id="np"></div>
+      <a class="btn" id="spBtn" href="/login" style="display:none">Connect Spotify</a>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Overlay for TikTok LIVE Studio</div>
+    <div class="state">In LIVE Studio: Add source → Link → paste this address:</div>
+    <div style="margin-top:.5rem"><code id="overlayUrl"></code>
+      <button class="btn ghost" id="copyBtn" style="margin-left:.4rem;padding:.3rem .7rem">Copy</button><span id="copyMsg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">How viewers request songs</div>
+    <div class="state" id="howTo">They comment: <code>!sr song name</code> — the song joins your Spotify queue automatically.</div>
+  </div>
+
+  <div class="card" id="activityCard" style="display:none">
+    <div class="label">Recent activity</div>
+    <div id="activityList" class="state" style="line-height:1.7"></div>
+  </div>
+
+  <div class="foot">
+    <a href="/setup">⚙ Change settings</a> &nbsp;·&nbsp;
+    <a href="#" id="stopBtn">⏻ Stop the bot</a>
+  </div>
+</div>
+
+<script>
+  const overlayUrl = location.origin + '/overlay';
+  document.getElementById('overlayUrl').textContent = overlayUrl;
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(overlayUrl);
+      document.getElementById('copyMsg').textContent = 'copied!';
+      setTimeout(() => (document.getElementById('copyMsg').textContent = ''), 1500);
+    } catch {}
+  });
+
+  function set(id, cls, text) {
+    const dot = document.getElementById(id + 'Dot');
+    dot.className = 'dot' + (cls ? ' ' + cls : '');
+    document.getElementById(id + 'State').textContent = text;
+  }
+
+  let stopped = false;
+  document.getElementById('stopBtn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!confirm('Stop the song request bot?')) return;
+    try { await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); } catch {}
+    stopped = true;
+    set('tk', '', 'Bot stopped — you can close this tab');
+    set('sp', '', 'Bot stopped — double-click Start Song Bot to run it again');
+    document.getElementById('spBtn').style.display = 'none';
+    document.getElementById('np').textContent = '';
+  });
+
+  const KIND_ICON = { ok: '✓', warn: '⚠', error: '✗' };
+  function renderActivity(items) {
+    const card = document.getElementById('activityCard');
+    if (!items || items.length === 0) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const list = document.getElementById('activityList');
+    list.textContent = '';
+    for (const ev of items.slice(0, 8)) {
+      const line = document.createElement('div');
+      const time = new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      line.textContent = `${KIND_ICON[ev.kind] || '•'} ${time}  ${ev.text}`;
+      if (ev.kind === 'warn') line.style.color = 'var(--warn)';
+      if (ev.kind === 'error') line.style.color = '#ff8080';
+      list.appendChild(line);
+    }
+  }
+
+  async function refresh() {
+    if (stopped) return;
+    let s;
+    try {
+      s = await (await fetch('/api/status', { cache: 'no-store' })).json();
+    } catch {
+      set('tk', '', 'Bot is not running');
+      set('sp', '', 'Bot is not running');
+      return;
+    }
+    if (s.needsSetup) { location.href = '/setup'; return; }
+
+    if (s.tiktokConnected) {
+      set('tk', 'ok', 'Connected to @' + s.tiktokUsername + "'s LIVE — reading chat");
+    } else {
+      set('tk', 'warn', '@' + s.tiktokUsername + ' — waiting for you to go LIVE (connects by itself)');
+    }
+
+    const spBtn = document.getElementById('spBtn');
+    const np = document.getElementById('np');
+    if (s.spotifyAuthorized) {
+      set('sp', 'ok', 'Connected — login is remembered');
+      spBtn.style.display = 'none';
+      if (s.nowPlaying) {
+        np.innerHTML = 'Now playing: <b></b>';
+        np.querySelector('b').textContent = s.nowPlaying.title + ' — ' + s.nowPlaying.artist;
+      } else {
+        np.textContent = 'Nothing playing — press play in Spotify so requests can queue.';
+      }
+    } else {
+      set('sp', 'warn', 'Not connected yet — click the button below (one time only)');
+      spBtn.style.display = 'inline-block';
+      np.textContent = '';
+    }
+
+    const prefix = s.commandPrefix || '!sr';
+    document.getElementById('howTo').innerHTML =
+      'They comment: <code></code> — the song joins your Spotify queue automatically.';
+    document.getElementById('howTo').querySelector('code').textContent = prefix + ' song name';
+
+    renderActivity(s.activity);
+  }
+
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>

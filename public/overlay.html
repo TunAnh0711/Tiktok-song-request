@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Song Request Overlay</title>
+    <style>
+      :root {
+        --accent: #1db954;
+        --card-bg: rgba(18, 18, 18, 0.78);
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text: #ffffff;
+        --text-dim: rgba(255, 255, 255, 0.6);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        /* Transparent so it can float over gameplay in LIVE Studio / OBS. */
+        background: transparent;
+        color: var(--text);
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #app {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .card {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 16px 18px;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      }
+
+      /* ── Now playing ─────────────────────────────────────────────── */
+      .now-playing {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .icon {
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--accent);
+        display: grid;
+        place-items: center;
+      }
+
+      .icon svg {
+        width: 20px;
+        height: 20px;
+        fill: #000;
+      }
+
+      .np-body {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .np-label {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .np-title {
+        font-size: 20px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .np-artist {
+        font-size: 15px;
+        color: var(--text-dim);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .progress {
+        margin-top: 10px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.15);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent);
+        transition: width 0.5s linear;
+      }
+
+      /* ── Queue ───────────────────────────────────────────────────── */
+      .queue-label {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+
+      .queue-item {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 6px 0;
+        font-size: 15px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .queue-item:first-of-type {
+        border-top: none;
+      }
+
+      .q-index {
+        color: var(--accent);
+        font-weight: 700;
+        flex: 0 0 auto;
+      }
+
+      .q-song {
+        flex: 1 1 auto;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .q-artist {
+        color: var(--text-dim);
+      }
+
+      .q-by {
+        flex: 0 0 auto;
+        color: var(--text-dim);
+        font-size: 13px;
+      }
+
+      .empty {
+        color: var(--text-dim);
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="card now-playing">
+        <div class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+        </div>
+        <div class="np-body">
+          <div class="np-label">Now Playing</div>
+          <div class="np-title" id="np-title">No song playing</div>
+          <div class="np-artist" id="np-artist"></div>
+          <div class="progress"><div class="progress-fill" id="np-progress"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="queue-label">Up Next</div>
+        <div id="queue"><div class="empty">Queue empty — type !sr &lt;song&gt; in chat</div></div>
+      </div>
+    </div>
+
+    <!-- Served locally by the Socket.IO server; no internet needed. -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      "use strict";
+
+      const MAX_VISIBLE_QUEUE = 5;
+
+      const els = {
+        title: document.getElementById("np-title"),
+        artist: document.getElementById("np-artist"),
+        progress: document.getElementById("np-progress"),
+        queue: document.getElementById("queue"),
+      };
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function renderNowPlaying(np) {
+        if (!np || !np.title) {
+          els.title.textContent = "No song playing";
+          els.artist.textContent = "";
+          els.progress.style.width = "0%";
+          return;
+        }
+        els.title.textContent = np.title;
+        els.artist.textContent = np.artist || "";
+        const duration = Number(np.durationMs) || 0;
+        const progress = Number(np.progressMs) || 0;
+        const pct = duration > 0 ? Math.min(100, Math.round((progress / duration) * 100)) : 0;
+        els.progress.style.width = pct + "%";
+      }
+
+      function renderQueue(list) {
+        const items = Array.isArray(list) ? list.slice(0, MAX_VISIBLE_QUEUE) : [];
+        if (items.length === 0) {
+          els.queue.innerHTML =
+            '<div class="empty">Queue empty — type !sr &lt;song&gt; in chat</div>';
+          return;
+        }
+        els.queue.innerHTML = items
+          .map((req, i) => {
+            const index = i + 1;
+            const title = escapeHtml(req.title);
+            const artist = escapeHtml(req.artist);
+            const by = escapeHtml(req.requestedBy);
+            return (
+              '<div class="queue-item">' +
+              '<span class="q-index">' + index + ".</span>" +
+              '<span class="q-song">' + title +
+              ' <span class="q-artist">— ' + artist + "</span></span>" +
+              '<span class="q-by">@' + by + "</span>" +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
+      const socket = io();
+      socket.on("connect", () => console.log("[overlay] connected"));
+      socket.on("disconnect", () => console.log("[overlay] disconnected"));
+      socket.on("nowplaying:update", renderNowPlaying);
+      socket.on("queue:update", renderQueue);
+    </script>
+  </body>
+</html>
