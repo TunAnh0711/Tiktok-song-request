@@ -67,8 +67,8 @@ When you're gaming on a TikTok LIVE, viewers want a say in the soundtrack — bu
 ### Installation
 
 ```bash
-git clone <your-repo-url> tiktok-song-bot
-cd tiktok-song-bot
+git clone https://github.com/charlesdev-s/TikSR.git
+cd TikSR
 npm install
 cp .env.example .env    # then fill in your values
 ```
@@ -161,5 +161,3 @@ tiktok-song-bot/
 ## License
 
 MIT
-#   T i k S R  
- 
