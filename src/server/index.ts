@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import express from 'express';
 import { Server as SocketIOServer } from 'socket.io';
+import { Tunnel } from 'cloudflared';
 import { env, needsSetup, setupMissing } from '../config/env.js';
 import { currentSettings, saveSettings, scheduleRestart } from '../config/settings.js';
 import { exchangeCodeForTokens, getAuthorizeUrl, isAuthorized } from '../spotify/auth.js';
@@ -35,6 +36,10 @@ export interface ServerDeps {
   getQueue: () => SongRequest[];
   getNowPlaying: () => NowPlaying | null;
   isTikTokConnected: () => boolean;
+  onAddManualRequest?: (query: string, requestedBy?: string) => Promise<{ ok: boolean; message: string }>;
+  onSkipCurrent?: () => Promise<{ ok: boolean; message: string }>;
+  onRemoveQueueItem?: (id: string) => boolean;
+  onClearQueue?: () => void;
 }
 
 /** What startServer() hands back so main.ts can push updates. */
@@ -74,6 +79,58 @@ export function startServer(deps: ServerDeps): ServerHandle {
   app.get('/overlay', servePage('overlay.html'));
   app.use('/public', express.static(PUBLIC_DIR));
 
+  let activeTunnel: Tunnel | null = null;
+  let publicOverlayOrigin: string | null = null;
+  let tunnelStatus: 'idle' | 'starting' | 'active' | 'error' = 'idle';
+  let tunnelError: string | null = null;
+
+  function stopHttpsTunnel(): void {
+    if (!activeTunnel) return;
+    try {
+      const t = activeTunnel as unknown as { stop?: () => void; _stop?: () => void; process?: { kill: () => void } };
+      if (typeof t.stop === 'function') t.stop();
+      else if (typeof t._stop === 'function') t._stop();
+      else if (t.process) t.process.kill();
+    } catch {
+      // ignore cleanup errors
+    }
+    activeTunnel = null;
+    publicOverlayOrigin = null;
+    tunnelStatus = 'idle';
+    tunnelError = null;
+  }
+
+  function startHttpsTunnel(): void {
+    if (activeTunnel || tunnelStatus === 'starting') return;
+    tunnelStatus = 'starting';
+    tunnelError = null;
+    try {
+      const tunnel = Tunnel.quick(`http://127.0.0.1:${env.PORT}`);
+      activeTunnel = tunnel;
+      tunnel.on('url', (url: string) => {
+        publicOverlayOrigin = url;
+        tunnelStatus = 'active';
+        tunnelError = null;
+        console.log(`[tunnel] HTTPS overlay ready for TikTok LIVE Studio -> ${url}/overlay`);
+      });
+      tunnel.on('error', (err: Error) => {
+        tunnelStatus = 'error';
+        tunnelError = err?.message ?? String(err);
+        console.error(`[tunnel] error: ${tunnelError}`);
+      });
+      tunnel.on('exit', () => {
+        activeTunnel = null;
+        publicOverlayOrigin = null;
+        if (tunnelStatus === 'active' || tunnelStatus === 'starting') {
+          tunnelStatus = 'idle';
+        }
+      });
+    } catch (err) {
+      tunnelStatus = 'error';
+      tunnelError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   // ── Status + settings API (dashboard/wizard) ──────────────────────────────
   app.get('/api/status', (_req, res) => {
     res.json({
@@ -83,15 +140,67 @@ export function startServer(deps: ServerDeps): ServerHandle {
       tiktokConnected: deps.isTikTokConnected(),
       spotifyAuthorized: isAuthorized(),
       nowPlaying: deps.getNowPlaying(),
+      queue: deps.getQueue(),
       queueLength: deps.getQueue().length,
       commandPrefix: env.COMMAND_PREFIX,
       port: env.PORT,
+      tunnelStatus,
+      publicOverlayOrigin,
+      tunnelError,
       activity: recentActivity(),
     });
   });
 
+  app.post('/api/tunnel/start', (_req, res) => {
+    startHttpsTunnel();
+    res.json({ ok: true, tunnelStatus, publicOverlayOrigin });
+  });
+
+  app.post('/api/tunnel/stop', (_req, res) => {
+    stopHttpsTunnel();
+    res.json({ ok: true, tunnelStatus });
+  });
+
+  app.post('/api/queue/add', async (req, res) => {
+    const body = req.body as { query?: unknown; requestedBy?: unknown } | undefined;
+    const query = typeof body?.query === 'string' ? body.query.trim() : '';
+    const requestedBy = typeof body?.requestedBy === 'string' && body.requestedBy.trim()
+      ? body.requestedBy.trim().replace(/^@/, '')
+      : env.TIKTOK_USERNAME || 'streamer';
+    if (!query) {
+      res.status(400).json({ ok: false, message: 'Please enter a song name or Spotify link.' });
+      return;
+    }
+    if (!deps.onAddManualRequest) {
+      res.status(503).json({ ok: false, message: 'Bot is not started yet.' });
+      return;
+    }
+    const result = await deps.onAddManualRequest(query, requestedBy);
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post('/api/queue/skip', async (_req, res) => {
+    if (!deps.onSkipCurrent) {
+      res.status(503).json({ ok: false, message: 'Bot is not started yet.' });
+      return;
+    }
+    const result = await deps.onSkipCurrent();
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.delete('/api/queue/:id', (req, res) => {
+    const removed = deps.onRemoveQueueItem ? deps.onRemoveQueueItem(req.params.id) : false;
+    res.json({ ok: removed });
+  });
+
+  app.post('/api/queue/clear', (_req, res) => {
+    deps.onClearQueue?.();
+    res.json({ ok: true });
+  });
+
   app.post('/api/shutdown', (_req, res) => {
     console.log('[server] stop requested from the dashboard - shutting down');
+    stopHttpsTunnel();
     res.json({ ok: true });
     setTimeout(() => process.exit(0), SHUTDOWN_DELAY_MS);
   });

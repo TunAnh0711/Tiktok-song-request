@@ -7,7 +7,7 @@ import { parseCommand, SKIP_COMMAND } from './commands/parser.js';
 import { CooldownTracker } from './commands/cooldown.js';
 import { SongQueue } from './queue/queue.js';
 import { isAuthorized } from './spotify/auth.js';
-import { addToQueue, getCurrentlyPlaying, searchTrack } from './spotify/client.js';
+import { addToQueue, getCurrentlyPlaying, searchTrack, skipTrack } from './spotify/client.js';
 import { startServer } from './server/index.js';
 import type { ChatMessage, NowPlaying, SongRequest } from './types/index.js';
 
@@ -33,10 +33,122 @@ let premiumDisabled = false;
 let listener: TikTokListener | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 
+async function refreshNowPlayingOnce(): Promise<void> {
+  try {
+    const nowPlaying = await getCurrentlyPlaying();
+    currentNowPlaying = nowPlaying;
+    server.emitNowPlaying(nowPlaying);
+    reconcileQueue(nowPlaying);
+  } catch (error: unknown) {
+    if (isAuthorized()) console.error(`[spotify] now-playing poll error: ${describeError(error)}`);
+  }
+}
+
+async function performSkip(actor: string): Promise<{ ok: boolean; message: string }> {
+  const result = await skipTrack();
+  if (result.ok) {
+    logActivity('ok', `Skipped current track (by @${actor})`);
+    console.log(`[spotify] skipped current track (by @${actor})`);
+    setTimeout(() => void refreshNowPlayingOnce(), 500);
+    return { ok: true, message: 'Skipped current track.' };
+  }
+  logActivity('warn', `Skip failed: ${result.message}`);
+  return { ok: false, message: result.message };
+}
+
+async function queueSongByQuery(
+  query: string,
+  requestedBy: string,
+  bypassCooldown = false,
+): Promise<{ ok: boolean; message: string }> {
+  if (premiumDisabled) {
+    return { ok: false, message: 'Spotify account is not Premium.' };
+  }
+  if (!bypassCooldown && !cooldown.isAllowed(requestedBy)) {
+    return {
+      ok: false,
+      message: `Cooldown active (${cooldown.remainingSeconds(requestedBy)}s left).`,
+    };
+  }
+
+  const track = await searchTrack(query).catch((error: unknown) => {
+    console.error(`[spotify] search failed for "${query}": ${describeError(error)}`);
+    logActivity('error', `Spotify search failed for "${query}"`);
+    return null;
+  });
+  if (!track) {
+    console.log(`[spotify] no match for "${query}" (requested by @${requestedBy})`);
+    logActivity('warn', `No Spotify match for "${query}" (asked by @${requestedBy})`);
+    return { ok: false, message: `No Spotify match for "${query}".` };
+  }
+
+  const result = await addToQueue(track.uri);
+  if (result.ok) {
+    if (!bypassCooldown) cooldown.record(requestedBy);
+    const request: SongRequest = {
+      id: randomUUID(),
+      trackUri: track.uri,
+      title: track.title,
+      artist: track.artist,
+      coverUrl: track.coverUrl,
+      durationMs: track.durationMs,
+      requestedBy,
+      requestedAt: Date.now(),
+    };
+    const added = queue.add(request);
+    logActivity('ok', `Queued "${track.title} — ${track.artist}" for @${requestedBy}`);
+    if (added.ok) {
+      server.emitQueueUpdate(queue.list());
+      console.log(`[queue] + ${track.title} — ${track.artist} (@${requestedBy})`);
+      return { ok: true, message: `Queued "${track.title} — ${track.artist}".` };
+    }
+    console.log(`[queue] queued on Spotify but not listed in overlay (${added.reason})`);
+    return { ok: true, message: `Queued on Spotify (${added.reason}).` };
+  }
+
+  switch (result.reason) {
+    case 'NO_ACTIVE_DEVICE':
+      console.warn(
+        '!! [spotify] NO ACTIVE DEVICE - open Spotify and press play on some device so the bot can queue tracks.',
+      );
+      logActivity('warn', 'No active Spotify device — press play in Spotify so requests can queue.');
+      break;
+    case 'NOT_PREMIUM':
+      premiumDisabled = true;
+      console.error('[spotify] account is not Premium — song requests disabled for this session.');
+      logActivity('error', 'This Spotify account is not Premium — requests are disabled.');
+      break;
+    case 'UNAUTHORIZED':
+      console.error(`[spotify] ${result.message} (open ${BASE_URL}/login)`);
+      logActivity('error', 'Spotify login is invalid — click "Connect Spotify" on the dashboard.');
+      break;
+    default:
+      console.error(`[spotify] queue failed: ${result.message}`);
+      logActivity('error', `Spotify queue failed: ${result.message}`);
+  }
+  return { ok: false, message: result.message };
+}
+
 const server = startServer({
   getQueue: () => queue.list(),
   getNowPlaying: () => currentNowPlaying,
   isTikTokConnected: () => listener?.isConnected() ?? false,
+  onAddManualRequest: (query, requestedBy) =>
+    queueSongByQuery(query, requestedBy || env.TIKTOK_USERNAME || 'streamer', true),
+  onSkipCurrent: () => performSkip(env.TIKTOK_USERNAME || 'streamer'),
+  onRemoveQueueItem: (id) => {
+    const removed = queue.remove(id);
+    if (removed) {
+      server.emitQueueUpdate(queue.list());
+      logActivity('warn', 'Removed a song from the overlay queue');
+    }
+    return removed;
+  },
+  onClearQueue: () => {
+    queue.clear();
+    server.emitQueueUpdate(queue.list());
+    logActivity('warn', 'Cleared the overlay queue');
+  },
 });
 
 const BASE_URL = `http://127.0.0.1:${env.PORT}`;
@@ -57,16 +169,7 @@ function startBot(): void {
   }
 
   pollTimer = setInterval(() => {
-    void getCurrentlyPlaying()
-      .then((nowPlaying) => {
-        currentNowPlaying = nowPlaying;
-        server.emitNowPlaying(nowPlaying);
-        reconcileQueue(nowPlaying);
-      })
-      .catch((error: unknown) => {
-        // Stay quiet if we simply aren't authorized yet; otherwise surface it.
-        if (isAuthorized()) console.error(`[spotify] now-playing poll error: ${describeError(error)}`);
-      });
+    void refreshNowPlayingOnce();
   }, NOW_PLAYING_POLL_MS);
 
   listener = createTikTokListener(handleChat);
@@ -90,75 +193,17 @@ function handleChat(msg: ChatMessage): void {
 }
 
 function handleSkip(msg: ChatMessage): void {
-  if (!env.MOD_USERNAMES.includes(msg.uniqueId.toLowerCase())) return;
-  // Spotify skip is intentionally out of scope for now — log the intent.
-  console.log(`[mod] @${msg.uniqueId} used !skip (Spotify skip not implemented yet)`);
+  const handle = msg.uniqueId.toLowerCase();
+  const isOwner = env.TIKTOK_USERNAME && handle === env.TIKTOK_USERNAME.toLowerCase();
+  const isMod = env.MOD_USERNAMES.includes(handle);
+  if (!isOwner && !isMod) return;
+  void performSkip(msg.uniqueId).catch((error: unknown) => {
+    console.error(`[mod] skip failed: ${describeError(error)}`);
+  });
 }
 
 async function handleSongRequest(msg: ChatMessage, query: string): Promise<void> {
-  if (premiumDisabled) return;
-
-  if (!cooldown.isAllowed(msg.uniqueId)) {
-    console.log(
-      `[cooldown] @${msg.uniqueId} on cooldown (${cooldown.remainingSeconds(msg.uniqueId)}s left) — skipping`,
-    );
-    return;
-  }
-
-  const track = await searchTrack(query).catch((error: unknown) => {
-    console.error(`[spotify] search failed for "${query}": ${describeError(error)}`);
-    logActivity('error', `Spotify search failed for "${query}"`);
-    return null;
-  });
-  if (!track) {
-    console.log(`[spotify] no match for "${query}" (requested by @${msg.uniqueId})`);
-    logActivity('warn', `No Spotify match for "${query}" (asked by @${msg.uniqueId})`);
-    return;
-  }
-
-  const result = await addToQueue(track.uri);
-  if (result.ok) {
-    cooldown.record(msg.uniqueId);
-    const request: SongRequest = {
-      id: randomUUID(),
-      trackUri: track.uri,
-      title: track.title,
-      artist: track.artist,
-      requestedBy: msg.uniqueId,
-      requestedAt: Date.now(),
-    };
-    const added = queue.add(request);
-    logActivity('ok', `Queued "${track.title} — ${track.artist}" for @${msg.uniqueId}`);
-    if (added.ok) {
-      server.emitQueueUpdate(queue.list());
-      console.log(`[queue] + ${track.title} — ${track.artist} (@${msg.uniqueId})`);
-    } else {
-      // Queued on Spotify but not shown locally (full or duplicate) — that's fine.
-      console.log(`[queue] queued on Spotify but not listed in overlay (${added.reason})`);
-    }
-    return;
-  }
-
-  switch (result.reason) {
-    case 'NO_ACTIVE_DEVICE':
-      console.warn(
-        '!! [spotify] NO ACTIVE DEVICE - open Spotify and press play on some device so the bot can queue tracks.',
-      );
-      logActivity('warn', 'No active Spotify device — press play in Spotify so requests can queue.');
-      break;
-    case 'NOT_PREMIUM':
-      premiumDisabled = true;
-      console.error('[spotify] account is not Premium — song requests disabled for this session.');
-      logActivity('error', 'This Spotify account is not Premium — requests are disabled.');
-      break;
-    case 'UNAUTHORIZED':
-      console.error(`[spotify] ${result.message} (open ${BASE_URL}/login)`);
-      logActivity('error', 'Spotify login is invalid — click "Connect Spotify" on the dashboard.');
-      break;
-    default:
-      console.error(`[spotify] queue failed: ${result.message}`);
-      logActivity('error', `Spotify queue failed: ${result.message}`);
-  }
+  await queueSongByQuery(query, msg.uniqueId, false);
 }
 
 // ── Now-playing polling + overlay queue reconciliation ────────────────────

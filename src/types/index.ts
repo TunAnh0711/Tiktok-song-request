@@ -22,6 +22,8 @@ export interface SongRequest {
   trackUri: string;
   title: string;
   artist: string;
+  coverUrl?: string | null;
+  durationMs?: number;
   requestedBy: string;
   requestedAt: number;
 }
@@ -36,6 +38,8 @@ export interface SpotifyTrack {
   uri: string;
   title: string;
   artist: string;
+  coverUrl: string | null;
+  durationMs: number;
 }
 
 /** Why a Spotify queue attempt failed, in terms the caller can act on. */
@@ -54,6 +58,7 @@ export type QueueResult =
 export interface NowPlaying {
   title: string;
   artist: string;
+  coverUrl?: string | null;
   isPlaying: boolean;
   progressMs: number;
   durationMs: number;

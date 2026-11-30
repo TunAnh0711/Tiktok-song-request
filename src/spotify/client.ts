@@ -18,10 +18,14 @@ const HTTP_NOT_FOUND = 404;
 interface SpotifyApiArtist {
   name: string;
 }
+interface SpotifyApiImage {
+  url: string;
+}
 interface SpotifyApiTrack {
   uri: string;
   name: string;
   artists: SpotifyApiArtist[];
+  album?: { images?: SpotifyApiImage[] };
   duration_ms?: number;
 }
 interface SpotifySearchResponse {
@@ -34,14 +38,45 @@ interface SpotifyCurrentlyPlayingResponse {
 }
 
 const UNKNOWN_ARTIST = 'Unknown Artist';
+const SPOTIFY_TRACK_ID_RE = /(?:spotify:track:|open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/)([A-Za-z0-9]{22})/i;
 
 function firstArtistName(track: SpotifyApiTrack): string {
   return track.artists[0]?.name ?? UNKNOWN_ARTIST;
 }
 
-/** Search for the single best-matching track, or null if nothing matches. */
+function bestCoverUrl(track: SpotifyApiTrack): string | null {
+  const images = track.album?.images;
+  if (!images || images.length === 0) return null;
+  // Prefer medium-sized cover (~300px) if present, else first
+  return images[1]?.url ?? images[0]?.url ?? null;
+}
+
+function toSpotifyTrack(track: SpotifyApiTrack): SpotifyTrack {
+  return {
+    uri: track.uri,
+    title: track.name,
+    artist: firstArtistName(track),
+    coverUrl: bestCoverUrl(track),
+    durationMs: track.duration_ms ?? 0,
+  };
+}
+
+/** Search for the single best-matching track (or resolve a direct Spotify URL/URI), or null if nothing matches. */
 export async function searchTrack(query: string): Promise<SpotifyTrack | null> {
   const token = await getAccessToken();
+  const directMatch = SPOTIFY_TRACK_ID_RE.exec(query);
+  if (directMatch?.[1]) {
+    const response = await fetch(`${API_BASE}/tracks/${directMatch[1]}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (response.status === HTTP_NOT_FOUND) return null;
+    if (!response.ok) {
+      throw new Error(`Spotify track lookup failed (${response.status}): ${await response.text()}`);
+    }
+    const track = (await response.json()) as SpotifyApiTrack;
+    return toSpotifyTrack(track);
+  }
+
   const params = new URLSearchParams({ q: query, type: 'track', limit: '1' });
   const response = await fetch(`${API_BASE}/search?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -52,7 +87,7 @@ export async function searchTrack(query: string): Promise<SpotifyTrack | null> {
   const data = (await response.json()) as SpotifySearchResponse;
   const track = data.tracks?.items?.[0];
   if (!track) return null;
-  return { uri: track.uri, title: track.name, artist: firstArtistName(track) };
+  return toSpotifyTrack(track);
 }
 
 /**
@@ -105,6 +140,51 @@ export async function addToQueue(uri: string): Promise<QueueResult> {
   }
 }
 
+/** Skip to the next track on the active Spotify device. */
+export async function skipTrack(): Promise<QueueResult> {
+  const attempt = async (forceRefresh: boolean): Promise<Response> => {
+    const token = await getAccessToken(forceRefresh);
+    return fetch(`${API_BASE}/me/player/next`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  };
+
+  let response = await attempt(false);
+  if (response.status === HTTP_UNAUTHORIZED) {
+    response = await attempt(true);
+  }
+
+  if (response.ok) return { ok: true };
+
+  switch (response.status) {
+    case HTTP_NOT_FOUND:
+      return {
+        ok: false,
+        reason: 'NO_ACTIVE_DEVICE',
+        message: 'No active Spotify device.',
+      };
+    case HTTP_FORBIDDEN:
+      return {
+        ok: false,
+        reason: 'NOT_PREMIUM',
+        message: 'Spotify Premium is required to skip tracks.',
+      };
+    case HTTP_UNAUTHORIZED:
+      return {
+        ok: false,
+        reason: 'UNAUTHORIZED',
+        message: 'Spotify authorization is invalid. Re-authorize via /login.',
+      };
+    default:
+      return {
+        ok: false,
+        reason: 'UNKNOWN',
+        message: `Unexpected Spotify response (${response.status}): ${await response.text()}`,
+      };
+  }
+}
+
 /** The currently-playing track, or null when nothing is playing. */
 export async function getCurrentlyPlaying(): Promise<NowPlaying | null> {
   const token = await getAccessToken();
@@ -122,6 +202,7 @@ export async function getCurrentlyPlaying(): Promise<NowPlaying | null> {
   return {
     title: data.item.name,
     artist: firstArtistName(data.item),
+    coverUrl: bestCoverUrl(data.item),
     isPlaying: data.is_playing,
     progressMs: data.progress_ms ?? 0,
     durationMs: data.item.duration_ms ?? 0,

@@ -1,86 +1,242 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Song Bot</title>
+<title>TikSR — Bảng điều khiển Song Request</title>
 <style>
-  :root { --bg:#121212; --card:#1c1c1e; --line:#333; --text:#fff; --muted:#a0a0a8; --accent:#1db954; --warn:#ffb84d; }
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#f0f6fc; --muted:#8b949e; --accent:#1db954; --warn:#f59e0b; --danger:#ef4444; --purple:#a855f7; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem 4rem; display: flex; justify-content: center; }
-  .wrap { width: 100%; max-width: 620px; }
-  h1 { font-size: 1.6rem; margin: 0 0 1.2rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.3rem; margin-bottom: .9rem; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem 1rem 4rem; display: flex; justify-content: center; }
+  .wrap { width: 100%; max-width: 760px; }
+  h1 { font-size: 1.5rem; margin: 0 0 1.1rem; display: flex; align-items: center; justify-content: space-between; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.05rem 1.2rem; margin-bottom: .9rem; }
   .row { display: flex; align-items: center; gap: .75rem; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; flex: none; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #555; flex: none; }
   .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
   .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-  .label { font-weight: 700; }
-  .state { color: var(--muted); font-size: .9rem; margin-top: .15rem; }
-  .btn { display: inline-block; margin-top: .7rem; padding: .55rem 1.1rem; border-radius: 8px; background: var(--accent); color: #04240f; font-weight: 700; text-decoration: none; border: 0; font-size: .95rem; cursor: pointer; }
-  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
-  .np { color: var(--muted); font-size: .9rem; margin-top: .3rem; }
+  .dot.err { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+  .label { font-weight: 700; font-size: .96rem; }
+  .state { color: var(--muted); font-size: .88rem; margin-top: .2rem; }
+  .btn { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem .95rem; border-radius: 8px; background: var(--accent); color: #04240f; font-weight: 700; text-decoration: none; border: 0; font-size: .88rem; cursor: pointer; }
+  .btn:hover { opacity: .92; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
+  .btn.purple { background: linear-gradient(135deg, #7c3aed, #ec4899); color: #fff; }
+  .btn.danger { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .btn.sm { padding: .3rem .65rem; font-size: .8rem; }
+  .np { color: var(--muted); font-size: .86rem; margin-top: .35rem; }
   .np b { color: var(--text); }
+  code { background: #090c10; padding: .2rem .5rem; border-radius: 6px; font-size: .82rem; word-break: break-all; display: inline-block; }
+  input, select {
+    background: #0d1117; border: 1px solid var(--line); color: var(--text);
+    padding: .5rem .7rem; border-radius: 8px; font-size: .88rem; font-family: inherit;
+  }
+  .field { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; color: var(--muted); font-weight: 600; }
+  .queue-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem .2rem; border-top: 1px solid rgba(255,255,255,.06); }
+  .queue-row:first-child { border-top: none; }
   .foot { text-align: center; margin-top: 1.2rem; }
   .foot a { color: var(--muted); font-size: .85rem; text-decoration: none; }
   .foot a:hover { color: var(--text); }
-  code { background: #0e0e10; padding: .15rem .45rem; border-radius: 5px; font-size: .85rem; }
-  #copyMsg { color: var(--accent); font-size: .8rem; margin-left: .5rem; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🎵 Song Request Bot</h1>
+  <h1>
+    <span>🎵 TikSR — Song Request Bot</span>
+    <span style="font-size:.82rem; color:var(--muted); font-weight:500;">Cổng <span id="portText">8888</span></span>
+  </h1>
 
-  <div class="card">
-    <div class="row"><div class="dot" id="tkDot"></div><div>
-      <div class="label">TikTok LIVE</div>
-      <div class="state" id="tkState">Checking...</div>
-    </div></div>
-  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="row"><div class="dot" id="tkDot"></div><div>
+        <div class="label">TikTok LIVE</div>
+        <div class="state" id="tkState">Đang kiểm tra...</div>
+      </div></div>
+    </div>
 
-  <div class="card">
-    <div class="row"><div class="dot" id="spDot"></div><div style="flex:1">
-      <div class="label">Spotify</div>
-      <div class="state" id="spState">Checking...</div>
-      <div class="np" id="np"></div>
-      <a class="btn" id="spBtn" href="/login" style="display:none">Connect Spotify</a>
-    </div></div>
-  </div>
-
-  <div class="card">
-    <div class="label">Overlay for TikTok LIVE Studio</div>
-    <div class="state">In LIVE Studio: Add source → Link → paste this address:</div>
-    <div style="margin-top:.5rem"><code id="overlayUrl"></code>
-      <button class="btn ghost" id="copyBtn" style="margin-left:.4rem;padding:.3rem .7rem">Copy</button><span id="copyMsg"></span>
+    <div class="card">
+      <div class="row"><div class="dot" id="spDot"></div><div style="flex:1; min-width:0;">
+        <div class="label">Spotify</div>
+        <div class="state" id="spState">Đang kiểm tra...</div>
+        <div class="np" id="np"></div>
+        <div style="margin-top:.55rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+          <a class="btn sm" id="spBtn" href="/login" style="display:none">Kết nối Spotify</a>
+          <button class="btn ghost sm" id="skipBtn">⏭ Bỏ qua bài đang phát</button>
+        </div>
+      </div></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="label">How viewers request songs</div>
-    <div class="state" id="howTo">They comment: <code>!sr song name</code> — the song joins your Spotify queue automatically.</div>
+    <div class="row" style="justify-content:space-between; margin-bottom:.75rem;">
+      <div class="label">🎨 Tùy chỉnh Overlay (Liquid Glass &amp; Themes)</div>
+      <a class="btn ghost sm" id="previewLink" href="/overlay?demo=1" target="_blank">👁 Mở xem thử</a>
+    </div>
+
+    <div class="grid2" style="margin-bottom:.75rem;">
+      <label class="field">Giao diện
+        <select id="ovTheme">
+          <option value="liquid">Liquid Glass (Kính lỏng trong suốt)</option>
+          <option value="glass">Glassmorphism (Kính mờ tím hồng)</option>
+          <option value="neon">Neon Gaming (Xanh - Hồng)</option>
+          <option value="dark">Spotify Dark (Xanh lá)</option>
+          <option value="light">Light Clean (Nền sáng)</option>
+        </select>
+      </label>
+      <label class="field">Số bài chờ hiển thị tối đa
+        <input type="number" id="ovMax" value="8" min="1" max="25" />
+      </label>
+      <label class="field">Chiều rộng khung (px)
+        <input type="number" id="ovWidth" value="480" min="320" max="900" step="20" />
+      </label>
+      <label class="field">Độ phóng to (Scale)
+        <input type="number" id="ovScale" value="1" min="0.6" max="2" step="0.05" />
+      </label>
+    </div>
+
+    <div style="display:flex; gap:1.2rem; flex-wrap:wrap; margin-bottom:.8rem; font-size:.86rem;">
+      <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer;">
+        <input type="checkbox" id="ovHideEmpty" /> Tự ẩn khi trống
+      </label>
+      <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer;">
+        <input type="checkbox" id="ovDemo" /> Kèm dữ liệu mẫu (Demo)
+      </label>
+    </div>
+
+    <div style="background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:10px; padding:.75rem;">
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
+        <span style="font-size:.84rem; font-weight:700;">Link Overlay cho OBS / TikTok LIVE Studio:</span>
+        <div style="display:flex; gap:.4rem;">
+          <button class="btn purple sm" id="tunnelBtn">🌐 Bật link HTTPS (cho TikTok LIVE Studio)</button>
+          <button class="btn ghost sm" id="copyBtn">📋 Copy Link</button>
+        </div>
+      </div>
+      <code id="overlayUrl"></code>
+      <div class="state" id="tunnelHint" style="margin-top:.35rem;">
+        OBS dùng được link local ngay. Nếu TikTok LIVE Studio báo lỗi URL, bấm <b>Bật link HTTPS</b> ở trên.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:.65rem;">
+      <div class="label">🎶 Hàng chờ bài hát (<span id="qCount">0</span>)</div>
+      <button class="btn danger sm" id="clearBtn">🗑 Xóa hàng chờ</button>
+    </div>
+
+    <form id="addForm" style="display:flex; gap:.5rem; margin-bottom:.75rem;">
+      <input id="addQuery" type="text" placeholder="Nhập tên bài hát hoặc dán link Spotify để thêm tay..." style="flex:1;" />
+      <button class="btn sm" type="submit">+ Thêm bài</button>
+    </form>
+    <div id="addMsg" class="state" style="margin-bottom:.5rem;"></div>
+    <div id="queueList" class="state">Chưa có bài nào trong hàng chờ.</div>
   </div>
 
   <div class="card" id="activityCard" style="display:none">
-    <div class="label">Recent activity</div>
+    <div class="label" style="margin-bottom:.4rem;">Hoạt động gần đây</div>
     <div id="activityList" class="state" style="line-height:1.7"></div>
   </div>
 
   <div class="foot">
-    <a href="/setup">⚙ Change settings</a> &nbsp;·&nbsp;
-    <a href="#" id="stopBtn">⏻ Stop the bot</a>
+    <a href="/setup">⚙ Cài đặt tài khoản &amp; API</a> &nbsp;·&nbsp;
+    <a href="#" id="stopBtn">⏻ Tắt bot</a>
   </div>
 </div>
 
 <script>
-  const overlayUrl = location.origin + '/overlay';
-  document.getElementById('overlayUrl').textContent = overlayUrl;
-  document.getElementById('copyBtn').addEventListener('click', async () => {
+  const els = {
+    ovTheme: document.getElementById('ovTheme'),
+    ovMax: document.getElementById('ovMax'),
+    ovWidth: document.getElementById('ovWidth'),
+    ovScale: document.getElementById('ovScale'),
+    ovHideEmpty: document.getElementById('ovHideEmpty'),
+    ovDemo: document.getElementById('ovDemo'),
+    overlayUrl: document.getElementById('overlayUrl'),
+    previewLink: document.getElementById('previewLink'),
+    copyBtn: document.getElementById('copyBtn'),
+    tunnelBtn: document.getElementById('tunnelBtn'),
+    tunnelHint: document.getElementById('tunnelHint'),
+    skipBtn: document.getElementById('skipBtn'),
+    clearBtn: document.getElementById('clearBtn'),
+    addForm: document.getElementById('addForm'),
+    addQuery: document.getElementById('addQuery'),
+    addMsg: document.getElementById('addMsg'),
+    queueList: document.getElementById('queueList'),
+    qCount: document.getElementById('qCount'),
+  };
+
+  let publicOrigin = null;
+  let currentTunnelStatus = 'idle';
+
+  function buildOverlayUrl(forceDemo) {
+    const q = new URLSearchParams();
+    q.set('theme', els.ovTheme.value);
+    q.set('max', els.ovMax.value);
+    q.set('width', els.ovWidth.value);
+    q.set('scale', els.ovScale.value);
+    if (els.ovHideEmpty.checked) q.set('hideEmpty', '1');
+    if (forceDemo || els.ovDemo.checked) q.set('demo', '1');
+    const origin = publicOrigin || location.origin;
+    return `${origin}/overlay?${q.toString()}`;
+  }
+
+  function syncOverlayUrls() {
+    els.overlayUrl.textContent = buildOverlayUrl(false);
+    els.previewLink.href = buildOverlayUrl(true);
+  }
+
+  ['ovTheme', 'ovMax', 'ovWidth', 'ovScale', 'ovHideEmpty', 'ovDemo'].forEach((id) => {
+    els[id].addEventListener('input', syncOverlayUrls);
+    els[id].addEventListener('change', syncOverlayUrls);
+  });
+  syncOverlayUrls();
+
+  els.copyBtn.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(overlayUrl);
-      document.getElementById('copyMsg').textContent = 'copied!';
-      setTimeout(() => (document.getElementById('copyMsg').textContent = ''), 1500);
+      await navigator.clipboard.writeText(buildOverlayUrl(false));
+      const old = els.copyBtn.textContent;
+      els.copyBtn.textContent = '✅ Đã copy!';
+      setTimeout(() => (els.copyBtn.textContent = old), 1500);
     } catch {}
+  });
+
+  els.tunnelBtn.addEventListener('click', async () => {
+    const endpoint = currentTunnelStatus === 'active' || currentTunnelStatus === 'starting'
+      ? '/api/tunnel/stop'
+      : '/api/tunnel/start';
+    await fetch(endpoint, { method: 'POST' });
+    refresh();
+  });
+
+  els.skipBtn.addEventListener('click', async () => {
+    const res = await fetch('/api/queue/skip', { method: 'POST' });
+    const data = await res.json();
+    els.addMsg.textContent = data.message || '';
+    refresh();
+  });
+
+  els.clearBtn.addEventListener('click', async () => {
+    if (!confirm('Xóa toàn bộ danh sách hàng chờ trên overlay?')) return;
+    await fetch('/api/queue/clear', { method: 'POST' });
+    refresh();
+  });
+
+  els.addForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const query = els.addQuery.value.trim();
+    if (!query) return;
+    els.addMsg.textContent = 'Đang tìm & thêm bài vào Spotify...';
+    const res = await fetch('/api/queue/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query }),
+    });
+    const data = await res.json();
+    els.addMsg.textContent = data.message || '';
+    if (data.ok) els.addQuery.value = '';
+    refresh();
   });
 
   function set(id, cls, text) {
@@ -92,14 +248,44 @@
   let stopped = false;
   document.getElementById('stopBtn').addEventListener('click', async (e) => {
     e.preventDefault();
-    if (!confirm('Stop the song request bot?')) return;
+    if (!confirm('Tắt bot Song Request?')) return;
     try { await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); } catch {}
     stopped = true;
-    set('tk', '', 'Bot stopped — you can close this tab');
-    set('sp', '', 'Bot stopped — double-click Start Song Bot to run it again');
-    document.getElementById('spBtn').style.display = 'none';
-    document.getElementById('np').textContent = '';
+    set('tk', '', 'Đã tắt bot');
+    set('sp', '', 'Đã tắt bot');
   });
+
+  function renderQueue(items) {
+    els.qCount.textContent = String(items.length);
+    if (!items || items.length === 0) {
+      els.queueList.textContent = 'Chưa có bài nào trong hàng chờ.';
+      return;
+    }
+    els.queueList.textContent = '';
+    items.forEach((req, idx) => {
+      const row = document.createElement('div');
+      row.className = 'queue-row';
+      const left = document.createElement('div');
+      left.style.minWidth = '0';
+      left.innerHTML = `<b>#${idx + 1}</b> <span></span> <span style="color:var(--muted)">— </span><span style="color:var(--purple);font-weight:600"></span>`;
+      const spans = left.querySelectorAll('span');
+      spans[0].textContent = req.title;
+      spans[1].textContent = `— ${req.artist}`;
+      spans[2].textContent = `@${req.requestedBy}`;
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn danger sm';
+      delBtn.textContent = 'Xóa';
+      delBtn.addEventListener('click', async () => {
+        await fetch('/api/queue/' + encodeURIComponent(req.id), { method: 'DELETE' });
+        refresh();
+      });
+
+      row.appendChild(left);
+      row.appendChild(delBtn);
+      els.queueList.appendChild(row);
+    });
+  }
 
   const KIND_ICON = { ok: '✓', warn: '⚠', error: '✗' };
   function renderActivity(items) {
@@ -124,41 +310,56 @@
     try {
       s = await (await fetch('/api/status', { cache: 'no-store' })).json();
     } catch {
-      set('tk', '', 'Bot is not running');
-      set('sp', '', 'Bot is not running');
+      set('tk', '', 'Bot chưa chạy');
+      set('sp', '', 'Bot chưa chạy');
       return;
     }
     if (s.needsSetup) { location.href = '/setup'; return; }
+    document.getElementById('portText').textContent = String(s.port || 8888);
 
     if (s.tiktokConnected) {
-      set('tk', 'ok', 'Connected to @' + s.tiktokUsername + "'s LIVE — reading chat");
+      set('tk', 'ok', `Đã kết nối LIVE @${s.tiktokUsername} — đang đọc bình luận`);
     } else {
-      set('tk', 'warn', '@' + s.tiktokUsername + ' — waiting for you to go LIVE (connects by itself)');
+      set('tk', 'warn', `@${s.tiktokUsername} — đang chờ bạn lên LIVE (tự động kết nối)`);
     }
 
     const spBtn = document.getElementById('spBtn');
     const np = document.getElementById('np');
     if (s.spotifyAuthorized) {
-      set('sp', 'ok', 'Connected — login is remembered');
+      set('sp', 'ok', 'Đã kết nối Spotify');
       spBtn.style.display = 'none';
       if (s.nowPlaying) {
-        np.innerHTML = 'Now playing: <b></b>';
-        np.querySelector('b').textContent = s.nowPlaying.title + ' — ' + s.nowPlaying.artist;
+        np.innerHTML = 'Đang phát: <b></b>';
+        np.querySelector('b').textContent = `${s.nowPlaying.title} — ${s.nowPlaying.artist}`;
       } else {
-        np.textContent = 'Nothing playing — press play in Spotify so requests can queue.';
+        np.textContent = 'Chưa có nhạc phát — hãy bấm Play trên Spotify.';
       }
     } else {
-      set('sp', 'warn', 'Not connected yet — click the button below (one time only)');
-      spBtn.style.display = 'inline-block';
+      set('sp', 'warn', 'Chưa kết nối Spotify — bấm nút bên dưới');
+      spBtn.style.display = 'inline-flex';
       np.textContent = '';
     }
 
-    const prefix = s.commandPrefix || '!sr';
-    document.getElementById('howTo').innerHTML =
-      'They comment: <code></code> — the song joins your Spotify queue automatically.';
-    document.getElementById('howTo').querySelector('code').textContent = prefix + ' song name';
+    currentTunnelStatus = s.tunnelStatus || 'idle';
+    if (s.publicOverlayOrigin !== publicOrigin) {
+      publicOrigin = s.publicOverlayOrigin || null;
+      syncOverlayUrls();
+    }
+    if (currentTunnelStatus === 'active') {
+      els.tunnelBtn.textContent = '🔌 Tắt link HTTPS';
+      els.tunnelHint.textContent = 'Đang bật Cloudflare HTTPS Tunnel — dán link trên trực tiếp vào TikTok LIVE Studio.';
+    } else if (currentTunnelStatus === 'starting') {
+      els.tunnelBtn.textContent = '⏳ Đang tạo link HTTPS...';
+      els.tunnelHint.textContent = 'Đang kết nối Cloudflare Tunnel, chờ vài giây...';
+    } else {
+      els.tunnelBtn.textContent = '🌐 Bật link HTTPS (cho TikTok LIVE Studio)';
+      els.tunnelHint.textContent = s.tunnelError
+        ? `Lỗi tunnel: ${s.tunnelError}`
+        : 'OBS dùng được link local ngay. Nếu TikTok LIVE Studio báo lỗi URL, bấm Bật link HTTPS ở trên.';
+    }
 
-    renderActivity(s.activity);
+    renderQueue(s.queue || []);
+    renderActivity(s.activity || []);
   }
 
   refresh();

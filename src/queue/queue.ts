@@ -30,6 +30,24 @@ export class SongQueue {
     return this.items.shift();
   }
 
+  /** Remove a specific request by id. Returns true if found and removed. */
+  remove(id: string): boolean {
+    const idx = this.items.findIndex((item) => item.id === id);
+    if (idx === -1) return false;
+    this.items.splice(idx, 1);
+    return true;
+  }
+
+  /** Promote a queued request to the top of the local overlay queue. */
+  moveToTop(id: string): boolean {
+    const idx = this.items.findIndex((item) => item.id === id);
+    if (idx <= 0) return false;
+    const [item] = this.items.splice(idx, 1);
+    if (!item) return false;
+    this.items.unshift(item);
+    return true;
+  }
+
   /** A shallow copy of the current queue, safe for callers to read/emit. */
   list(): SongRequest[] {
     return [...this.items];
