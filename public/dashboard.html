@@ -300,8 +300,10 @@
   }
 
   function syncOverlayUrls() {
-    els.overlayUrl.textContent = buildOverlayUrl(false);
-    els.previewLink.href = buildOverlayUrl(true);
+    els.overlayUrl.textContent = publicOrigin
+      ? buildOverlayUrl(false)
+      : 'Đang tự động tạo link HTTPS (Cloudflare Tunnel)... chờ vài giây';
+    els.previewLink.href = `${location.origin}/overlay?theme=${encodeURIComponent(els.ovTheme.value)}&max=${encodeURIComponent(els.ovMax.value)}&width=${encodeURIComponent(els.ovWidth.value)}&scale=${encodeURIComponent(els.ovScale.value)}&demo=1`;
   }
 
   ['ovTheme', 'ovMax', 'ovWidth', 'ovScale', 'ovHideEmpty', 'ovDemo'].forEach((id) => {

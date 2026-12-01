@@ -84,6 +84,7 @@ export function saveSettings(input: BotSettings): string | null {
     `MAX_SONG_DURATION_MINUTES=${maxSongDurationMinutes}`,
     `GIFT_PRIORITY_MIN_COINS=${giftPriorityMinCoins}`,
     `VOTE_SKIP_THRESHOLD=${voteSkipThreshold}`,
+    `AUTO_HTTPS_TUNNEL=${env.AUTO_HTTPS_TUNNEL}`,
     `MOD_USERNAMES=${modUsernames}`,
     '',
   ];

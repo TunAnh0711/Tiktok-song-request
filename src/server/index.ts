@@ -123,7 +123,10 @@ export function startServer(deps: ServerDeps): ServerHandle {
         publicOverlayOrigin = url;
         tunnelStatus = 'active';
         tunnelError = null;
-        console.log(`[tunnel] HTTPS overlay ready for TikTok LIVE Studio -> ${url}/overlay`);
+        console.log(`\n========================================================`);
+        console.log(`🚀 Link HTTPS cho TikTok LIVE Studio (dán trực tiếp):`);
+        console.log(`   ${url}/overlay?theme=liquid&max=8&width=480&scale=1`);
+        console.log(`========================================================\n`);
       });
       tunnel.on('error', (err: Error) => {
         tunnelStatus = 'error';
@@ -374,7 +377,15 @@ export function startServer(deps: ServerDeps): ServerHandle {
     console.log(`[server] listening on ${base} (mode: ${env.PLAYER_MODE.toUpperCase()})`);
     console.log(`[server] dashboard -> ${base}/`);
     console.log(`[server] overlay   -> ${base}/overlay`);
+    if (env.AUTO_HTTPS_TUNNEL) {
+      console.log('[tunnel] auto-starting Cloudflare HTTPS tunnel for TikTok LIVE Studio...');
+      startHttpsTunnel();
+    }
   });
+
+  process.on('SIGINT', stopHttpsTunnel);
+  process.on('SIGTERM', stopHttpsTunnel);
+  process.on('exit', stopHttpsTunnel);
 
   return {
     io,

@@ -44,6 +44,11 @@ const envSchema = z.object({
   MAX_SONG_DURATION_MINUTES: z.coerce.number().int().nonnegative().default(10),
   GIFT_PRIORITY_MIN_COINS: z.coerce.number().int().nonnegative().default(1),
   VOTE_SKIP_THRESHOLD: z.coerce.number().int().nonnegative().default(3),
+  AUTO_HTTPS_TUNNEL: z
+    .string()
+    .optional()
+    .default('true')
+    .transform((v) => v.toLowerCase() !== 'false' && v !== '0'),
   MOD_USERNAMES: z
     .string()
     .optional()
