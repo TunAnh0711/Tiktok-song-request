@@ -3,7 +3,5 @@ dist/
 .env
 *.log
 .spotify-tokens.json
-runtime/
-node-tmp/
-node-tmp.zip
+.bot-data.json
 *.zip

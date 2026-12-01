@@ -1,33 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Song Bot Setup</title>
+<title>Cài đặt TikTok Song Request</title>
 <style>
-  :root { --bg:#121212; --card:#1c1c1e; --line:#333; --text:#fff; --muted:#a0a0a8; --accent:#1db954; --err:#ff5c5c; }
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#f0f6fc; --muted:#8b949e; --accent:#22c55e; --purple:#a855f7; --err:#f87171; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem 4rem; display: flex; justify-content: center; }
-  .wrap { width: 100%; max-width: 620px; }
-  h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
-  .sub { color: var(--muted); margin: 0 0 1.6rem; line-height: 1.5; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; }
-  .card.done-note { border-color: #1db95455; background: #1db95411; }
-  .done-note .title { font-weight: 700; color: var(--accent); }
-  .done-note .list { color: var(--muted); font-size: .9rem; margin: .35rem 0 0; line-height: 1.6; }
-  .done-note a { color: var(--accent); font-size: .85rem; }
-  label { display: block; font-weight: 600; margin-bottom: .35rem; }
-  .hint { color: var(--muted); font-size: .85rem; line-height: 1.5; margin: .5rem 0 0; }
-  .hint a { color: var(--accent); }
-  input { width: 100%; padding: .65rem .8rem; border-radius: 8px; border: 1px solid var(--line); background: #0e0e10; color: var(--text); font-size: 1rem; }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 1.55rem; margin: 0 0 .35rem; }
+  .sub { color: var(--muted); margin: 0 0 1.4rem; line-height: 1.5; font-size: .95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.15rem 1.25rem; margin-bottom: .95rem; }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .5rem; }
+  @media (max-width: 560px) { .mode-grid { grid-template-columns: 1fr; } }
+  .mode-opt { border: 1.5px solid var(--line); border-radius: 12px; padding: .9rem; cursor: pointer; background: #0d1117; transition: border-color .15s, background .15s; }
+  .mode-opt.active { border-color: var(--accent); background: rgba(34, 197, 94, 0.08); }
+  .mode-opt input { display: none; }
+  .mode-title { font-weight: 700; font-size: .96rem; margin-bottom: .25rem; }
+  .mode-desc { font-size: .82rem; color: var(--muted); line-height: 1.45; }
+  label.lbl { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+  .hint { color: var(--muted); font-size: .82rem; line-height: 1.5; margin: .45rem 0 0; }
+  .hint a { color: #60a5fa; }
+  input[type="text"], input[type="number"], input[type="password"] {
+    width: 100%; padding: .6rem .8rem; border-radius: 8px; border: 1px solid var(--line);
+    background: #0d1117; color: var(--text); font-size: .95rem; font-family: inherit;
+  }
   input:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  details { margin-top: .55rem; }
-  summary { color: var(--accent); font-size: .85rem; cursor: pointer; user-select: none; }
-  details p { color: var(--muted); font-size: .85rem; line-height: 1.55; margin: .5rem 0 0; }
-  details code { background: #0e0e10; padding: .1rem .4rem; border-radius: 5px; font-size: .8rem; }
-  button { width: 100%; padding: .9rem; border: 0; border-radius: 10px; background: var(--accent); color: #04240f; font-size: 1.05rem; font-weight: 700; cursor: pointer; margin-top: .4rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  button[type="submit"] {
+    width: 100%; padding: .9rem; border: 0; border-radius: 10px;
+    background: linear-gradient(135deg, #22c55e, #10b981); color: #052e16;
+    font-size: 1rem; font-weight: 800; cursor: pointer; margin-top: .3rem;
+  }
   button:disabled { opacity: .55; cursor: default; }
-  #msg { margin-top: .8rem; text-align: center; min-height: 1.4em; font-size: .95rem; }
+  #msg { margin-top: .8rem; text-align: center; min-height: 1.4em; font-size: .92rem; }
   #msg.err { color: var(--err); }
   #msg.ok { color: var(--accent); }
   .hidden { display: none; }
@@ -35,132 +43,164 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🎵 Song Bot Setup</h1>
-  <p class="sub" id="subtitle">Fill these boxes once and you're done — the bot saves everything for you.</p>
-
-  <div class="card done-note hidden" id="doneNote">
-    <div class="title">✓ Already set up for you</div>
-    <div class="list" id="doneList"></div>
-    <a href="#" id="showAll">show these anyway</a>
-  </div>
+  <h1>🎵 Cài đặt TikTok Song Request</h1>
+  <p class="sub">Điền thông tin 1 lần là chạy ngay — không cần sửa file cấu hình thủ công.</p>
 
   <form id="form">
-    <div class="card" data-name="Your TikTok username" data-fields="tiktokUsername">
-      <label for="tiktokUsername">Your TikTok username</label>
-      <input id="tiktokUsername" autocomplete="off" placeholder="e.g. kruwkruw" required>
-      <p class="hint">The name in your profile link: tiktok.com/@<b>this-part</b> — with or without the @, both fine.</p>
+    <div class="card">
+      <label class="lbl">1. Chọn nguồn phát nhạc</label>
+      <div class="mode-grid">
+        <label class="mode-opt active" id="optYoutube">
+          <input type="radio" name="playerMode" value="youtube" checked />
+          <div class="mode-title">▶ YouTube Player (Miễn phí)</div>
+          <div class="mode-desc">Phát nhạc trực tiếp trên Dashboard. Không cần Spotify Premium hay tạo API key!</div>
+        </label>
+        <label class="mode-opt" id="optSpotify">
+          <input type="radio" name="playerMode" value="spotify" />
+          <div class="mode-title">🟢 Spotify Premium</div>
+          <div class="mode-desc">Đẩy thẳng bài hát vào hàng chờ ứng dụng Spotify đang mở (yêu cầu tài khoản Premium).</div>
+        </label>
+      </div>
     </div>
 
-    <div class="card" data-name="Euler Stream API key (reads your LIVE chat)" data-fields="eulerApiKey">
-      <label for="eulerApiKey">Euler Stream API key</label>
-      <input id="eulerApiKey" autocomplete="off" placeholder="paste your key" required>
-      <details>
-        <summary>Where do I get this?</summary>
-        <p>Go to <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a>, make a free account,
-        then open your dashboard and copy your <b>API key</b>. This lets the bot read your TikTok LIVE chat.</p>
-      </details>
+    <div class="card">
+      <label class="lbl" for="tiktokUsername">2. TikTok Username của bạn (bắt buộc)</label>
+      <input type="text" id="tiktokUsername" autocomplete="off" placeholder="ví dụ: tunanh0711 (không cần @)" required />
+      <p class="hint">ID kênh TikTok LIVE bạn dùng để livestream: tiktok.com/@<b>username</b>.</p>
+
+      <label class="lbl" for="eulerApiKey" style="margin-top:.95rem">Euler Stream API Key (tùy chọn — khuyên dùng nếu live đông)</label>
+      <input type="text" id="eulerApiKey" autocomplete="off" placeholder="Để trống nếu muốn chạy thử nhanh" />
+      <p class="hint">Lấy key miễn phí tại <a href="https://www.eulerstream.com" target="_blank" rel="noopener">eulerstream.com</a> giúp kết nối chat TikTok ổn định hơn, tránh bị giới hạn tốc độ.</p>
     </div>
 
-    <div class="card" data-name="Spotify app keys (queues the songs)" data-fields="spotifyClientId,spotifyClientSecret">
-      <label for="spotifyClientId">Spotify Client ID</label>
-      <input id="spotifyClientId" autocomplete="off" placeholder="paste the Client ID" required>
-      <label for="spotifyClientSecret" style="margin-top:.9rem">Spotify Client Secret</label>
-      <input id="spotifyClientSecret" autocomplete="off" placeholder="paste the Client Secret" required>
-      <details>
-        <summary>Where do I get these?</summary>
-        <p>Go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>
-        and log in with your <b>Spotify Premium</b> account. Click <b>Create app</b>, give it any name, and in
-        <b>Redirect URIs</b> paste exactly: <code>http://127.0.0.1:8888/callback</code> — then tick <b>Web API</b> and save.
-        Open the app's <b>Settings</b> to copy the Client ID and (after clicking "View client secret") the secret.</p>
-        <p><b>Using a friend's keys instead?</b> Ask them to open their app on that dashboard →
-        <b>User Management</b> → add <i>your</i> name and Spotify account email. Otherwise Spotify will refuse your login.</p>
-      </details>
+    <div class="card hidden" id="spotifyCard">
+      <label class="lbl" for="spotifyClientId">3. Spotify Client ID</label>
+      <input type="text" id="spotifyClientId" autocomplete="off" placeholder="Dán Spotify Client ID" />
+      <label class="lbl" for="spotifyClientSecret" style="margin-top:.85rem">Spotify Client Secret</label>
+      <input type="password" id="spotifyClientSecret" autocomplete="off" placeholder="Dán Spotify Client Secret" />
+      <p class="hint">Tạo app tại <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> với Redirect URI chính xác là <code>http://127.0.0.1:8888/callback</code>.</p>
     </div>
 
-    <button id="save" type="submit">Save and start the bot</button>
+    <div class="card">
+      <label class="lbl" style="margin-bottom:.75rem">⚙️ Quy tắc phòng Live</label>
+      <div class="grid2">
+        <div>
+          <label class="lbl" for="commandPrefix">Lệnh order bài</label>
+          <input type="text" id="commandPrefix" value="!sr" />
+        </div>
+        <div>
+          <label class="lbl" for="userCooldownSeconds">Cooldown mỗi viewer (giây)</label>
+          <input type="number" id="userCooldownSeconds" value="30" min="0" />
+        </div>
+        <div>
+          <label class="lbl" for="giftPriorityMinCoins">👑 Tặng quà tối thiểu lên VIP (xu)</label>
+          <input type="number" id="giftPriorityMinCoins" value="1" min="0" />
+          <p class="hint">Nhập 0 để tắt ưu tiên quà.</p>
+        </div>
+        <div>
+          <label class="lbl" for="voteSkipThreshold">🗳️ Số phiếu !skip để qua bài</label>
+          <input type="number" id="voteSkipThreshold" value="3" min="0" />
+          <p class="hint">Nhập 0 để chỉ chủ kênh/Mod được skip.</p>
+        </div>
+        <div>
+          <label class="lbl" for="maxSongDurationMinutes">Thời lượng bài tối đa (phút)</label>
+          <input type="number" id="maxSongDurationMinutes" value="10" min="0" />
+        </div>
+        <div>
+          <label class="lbl" for="modUsernames">Danh sách Mod (cách nhau dấu phẩy)</label>
+          <input type="text" id="modUsernames" placeholder="mod1, mod2" />
+        </div>
+      </div>
+    </div>
+
+    <button id="save" type="submit">💾 Lưu cài đặt &amp; Khởi động Bot</button>
     <div id="msg"></div>
   </form>
 </div>
 
 <script>
-  const FIELDS = ['tiktokUsername', 'eulerApiKey', 'spotifyClientId', 'spotifyClientSecret'];
+  const form = document.getElementById('form');
   const msg = document.getElementById('msg');
   const saveBtn = document.getElementById('save');
+  const spotifyCard = document.getElementById('spotifyCard');
+  const optYoutube = document.getElementById('optYoutube');
+  const optSpotify = document.getElementById('optSpotify');
 
-  // Pre-fill saved values, and hide any card whose values are all filled in
-  // already (e.g. keys bundled by the person who shared the bot) so the user
-  // only sees what is actually theirs to answer.
-  fetch('/api/settings').then(r => r.json()).then(cur => {
-    const doneNames = [];
-    let visibleCards = 0;
-    for (const card of document.querySelectorAll('.card[data-fields]')) {
-      const fields = card.dataset.fields.split(',');
-      let filled = 0;
-      for (const f of fields) {
-        if (cur[f]) { document.getElementById(f).value = cur[f]; filled++; }
+  function getMode() {
+    return document.querySelector('input[name="playerMode"]:checked')?.value || 'youtube';
+  }
+
+  function syncModeUi() {
+    const mode = getMode();
+    optYoutube.classList.toggle('active', mode === 'youtube');
+    optSpotify.classList.toggle('active', mode === 'spotify');
+    spotifyCard.classList.toggle('hidden', mode !== 'spotify');
+  }
+
+  document.querySelectorAll('input[name="playerMode"]').forEach((r) => {
+    r.addEventListener('change', syncModeUi);
+  });
+
+  fetch('/api/settings').then((r) => r.json()).then((cur) => {
+    const mode = cur.playerMode === 'spotify' ? 'spotify' : 'youtube';
+    const radio = document.querySelector(`input[name="playerMode"][value="${mode}"]`);
+    if (radio) radio.checked = true;
+    syncModeUi();
+
+    const map = [
+      'tiktokUsername', 'eulerApiKey', 'spotifyClientId', 'spotifyClientSecret',
+      'commandPrefix', 'userCooldownSeconds', 'giftPriorityMinCoins',
+      'voteSkipThreshold', 'maxSongDurationMinutes', 'modUsernames'
+    ];
+    for (const k of map) {
+      if (cur[k] !== undefined && cur[k] !== null) {
+        document.getElementById(k).value = cur[k];
       }
-      if (filled === fields.length) {
-        card.classList.add('hidden');
-        doneNames.push(card.dataset.name);
-      } else {
-        visibleCards++;
-      }
-    }
-    if (doneNames.length > 0) {
-      document.getElementById('doneNote').classList.remove('hidden');
-      document.getElementById('doneList').innerHTML = doneNames.map(n => '• ' + n).join('<br>');
-    }
-    if (visibleCards === 1 && !cur.tiktokUsername) {
-      document.getElementById('subtitle').textContent =
-        'Almost everything is ready. Just one question:';
-      document.getElementById('tiktokUsername').focus();
     }
   }).catch(() => {});
 
-  document.getElementById('showAll').addEventListener('click', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    for (const card of document.querySelectorAll('.card[data-fields]')) card.classList.remove('hidden');
-    document.getElementById('doneNote').classList.add('hidden');
-  });
-
-  document.getElementById('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const body = {};
-    for (const f of FIELDS) body[f] = document.getElementById(f).value;
+    msg.className = '';
+    msg.textContent = 'Đang lưu cài đặt...';
     saveBtn.disabled = true;
-    msg.className = ''; msg.textContent = 'Saving...';
+
+    const payload = {
+      playerMode: getMode(),
+      tiktokUsername: document.getElementById('tiktokUsername').value,
+      eulerApiKey: document.getElementById('eulerApiKey').value,
+      spotifyClientId: document.getElementById('spotifyClientId').value,
+      spotifyClientSecret: document.getElementById('spotifyClientSecret').value,
+      commandPrefix: document.getElementById('commandPrefix').value,
+      userCooldownSeconds: Number(document.getElementById('userCooldownSeconds').value),
+      giftPriorityMinCoins: Number(document.getElementById('giftPriorityMinCoins').value),
+      voteSkipThreshold: Number(document.getElementById('voteSkipThreshold').value),
+      maxSongDurationMinutes: Number(document.getElementById('maxSongDurationMinutes').value),
+      modUsernames: document.getElementById('modUsernames').value,
+    };
+
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save.');
+      if (!res.ok) {
+        msg.className = 'err';
+        msg.textContent = data.error || 'Lỗi lưu cài đặt.';
+        saveBtn.disabled = false;
+        return;
+      }
       msg.className = 'ok';
-      msg.textContent = 'Saved! Restarting the bot... this page will move on by itself.';
-      awaitRestart();
-    } catch (err) {
-      saveBtn.disabled = false;
+      msg.textContent = '✅ Đã lưu! Đang khởi động lại bot và mở Dashboard...';
+      setTimeout(() => { location.href = '/'; }, 2200);
+    } catch {
       msg.className = 'err';
-      msg.textContent = err.message;
+      msg.textContent = 'Không kết nối được tới server bot.';
+      saveBtn.disabled = false;
     }
   });
-
-  // The bot exits and the launcher restarts it; poll until it's back, then go home.
-  function awaitRestart() {
-    let sawDown = false;
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch('/api/status', { cache: 'no-store' });
-        if (!res.ok) throw new Error();
-        const s = await res.json();
-        if (sawDown && !s.needsSetup) { clearInterval(timer); location.href = '/'; }
-      } catch { sawDown = true; }
-    }, 1000);
-    // Fallback: if we never observe the gap (restart can be quicker than 1s), move on anyway.
-    setTimeout(() => { clearInterval(timer); location.href = '/'; }, 12000);
-  }
 </script>
 </body>
 </html>

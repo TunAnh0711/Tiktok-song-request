@@ -2,8 +2,9 @@ import { env } from '../config/env.js';
 import type { QueueAddResult, SongRequest } from '../types/index.js';
 
 /**
- * In-memory ordered list of pending song requests. Pure state — it knows nothing
- * about Spotify or sockets. Enforces a size cap and de-dupes by track URI.
+ * In-memory ordered list of pending song requests with VIP priority ordering.
+ * Priority (gift-boosted) requests jump ahead of regular requests while
+ * preserving FIFO order within each tier.
  */
 export class SongQueue {
   private readonly items: SongRequest[] = [];
@@ -13,7 +14,7 @@ export class SongQueue {
     this.maxSize = maxSize;
   }
 
-  /** Add a request unless the queue is full or the exact track is already queued. */
+  /** Add a request unless full or duplicate. Priority songs jump ahead of normal songs. */
   add(request: SongRequest): QueueAddResult {
     if (this.items.length >= this.maxSize) {
       return { ok: false, reason: 'QUEUE_FULL' };
@@ -21,8 +22,41 @@ export class SongQueue {
     if (this.items.some((item) => item.trackUri === request.trackUri)) {
       return { ok: false, reason: 'DUPLICATE' };
     }
-    this.items.push(request);
+
+    if (request.isPriority) {
+      const insertAt = this.findPriorityInsertIndex();
+      this.items.splice(insertAt, 0, request);
+    } else {
+      this.items.push(request);
+    }
     return { ok: true, request };
+  }
+
+  /** Promote the earliest non-priority queued song by a given viewer to VIP priority. */
+  promoteByUser(uniqueId: string, giftCoins: number): SongRequest | null {
+    const target = uniqueId.toLowerCase();
+    const idx = this.items.findIndex(
+      (item) => item.requestedBy.toLowerCase() === target && !item.isPriority,
+    );
+    if (idx === -1) return null;
+    const [song] = this.items.splice(idx, 1);
+    if (!song) return null;
+    song.isPriority = true;
+    song.giftCoins = (song.giftCoins ?? 0) + giftCoins;
+    const insertAt = this.findPriorityInsertIndex();
+    this.items.splice(insertAt, 0, song);
+    return song;
+  }
+
+  /** Promote a specific request to the very top of the queue. */
+  moveToTop(id: string): boolean {
+    const idx = this.items.findIndex((item) => item.id === id);
+    if (idx === -1) return false;
+    const [item] = this.items.splice(idx, 1);
+    if (!item) return false;
+    item.isPriority = true;
+    this.items.unshift(item);
+    return true;
   }
 
   /** Remove and return the next request, or undefined if empty. */
@@ -30,7 +64,7 @@ export class SongQueue {
     return this.items.shift();
   }
 
-  /** Remove a specific request by id. Returns true if found and removed. */
+  /** Remove a specific request by id. */
   remove(id: string): boolean {
     const idx = this.items.findIndex((item) => item.id === id);
     if (idx === -1) return false;
@@ -38,17 +72,6 @@ export class SongQueue {
     return true;
   }
 
-  /** Promote a queued request to the top of the local overlay queue. */
-  moveToTop(id: string): boolean {
-    const idx = this.items.findIndex((item) => item.id === id);
-    if (idx <= 0) return false;
-    const [item] = this.items.splice(idx, 1);
-    if (!item) return false;
-    this.items.unshift(item);
-    return true;
-  }
-
-  /** A shallow copy of the current queue, safe for callers to read/emit. */
   list(): SongRequest[] {
     return [...this.items];
   }
@@ -59,5 +82,13 @@ export class SongQueue {
 
   get size(): number {
     return this.items.length;
+  }
+
+  private findPriorityInsertIndex(): number {
+    let idx = 0;
+    while (idx < this.items.length && this.items[idx]?.isPriority) {
+      idx++;
+    }
+    return idx;
   }
 }

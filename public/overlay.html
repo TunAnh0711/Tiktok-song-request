@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>TikSR Custom Song Overlay</title>
+    <title>TikTok Song Request Overlay</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -15,8 +15,8 @@
         --border: rgba(255, 255, 255, 0.14);
         --border-now: rgba(192, 132, 252, 0.5);
         --text-main: #ffffff;
-        --text-sub: rgba(226, 232, 240, 0.8);
-        --text-muted: rgba(203, 213, 225, 0.62);
+        --text-sub: rgba(226, 232, 240, 0.82);
+        --text-muted: rgba(203, 213, 225, 0.65);
         --accent: #a855f7;
         --accent-2: #ec4899;
         --shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
@@ -45,8 +45,8 @@
         --border: rgba(255, 255, 255, 0.34);
         --border-now: rgba(255, 255, 255, 0.55);
         --text-main: #ffffff;
-        --text-sub: rgba(255, 255, 255, 0.86);
-        --text-muted: rgba(255, 255, 255, 0.68);
+        --text-sub: rgba(255, 255, 255, 0.88);
+        --text-muted: rgba(255, 255, 255, 0.7);
         --accent: #e0f2fe;
         --accent-2: #ffffff;
         --shadow:
@@ -94,7 +94,6 @@
       }
 
       * { box-sizing: border-box; margin: 0; padding: 0; }
-
       html, body {
         background: transparent;
         font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -103,11 +102,7 @@
         -webkit-font-smoothing: antialiased;
       }
 
-      .stage {
-        padding: 16px;
-        transform-origin: top left;
-        transform: scale(var(--overlay-scale));
-      }
+      .stage { padding: 16px; transform-origin: top left; transform: scale(var(--overlay-scale)); }
 
       .panel {
         width: var(--overlay-width);
@@ -121,11 +116,7 @@
         transition: opacity 0.3s ease, transform 0.3s ease;
       }
 
-      .panel.hidden {
-        opacity: 0;
-        transform: translateY(10px);
-        pointer-events: none;
-      }
+      .panel.hidden { opacity: 0; transform: translateY(10px); pointer-events: none; }
 
       body[data-theme="liquid"] .panel {
         position: relative;
@@ -141,12 +132,7 @@
         position: absolute;
         inset: 0;
         border-radius: inherit;
-        background: radial-gradient(
-          120% 55% at 15% 0%,
-          rgba(255, 255, 255, 0.32) 0%,
-          rgba(255, 255, 255, 0.06) 45%,
-          transparent 70%
-        );
+        background: radial-gradient(120% 55% at 15% 0%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, transparent 70%);
         pointer-events: none;
         z-index: 0;
       }
@@ -158,7 +144,7 @@
         left: -40%;
         width: 65%;
         height: 220%;
-        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.12) 50%, transparent 100%);
+        background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.12) 50%, transparent 100%);
         transform: rotate(22deg);
         animation: liquidSheen 9s ease-in-out infinite;
         pointer-events: none;
@@ -172,20 +158,13 @@
 
       body[data-theme="liquid"] .panel > * { position: relative; z-index: 1; }
 
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 14px;
-        padding: 0 2px;
-      }
-
+      .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 0 2px; gap: 8px; }
       .header-left { display: flex; align-items: center; gap: 10px; }
+      .header-right { display: flex; align-items: center; gap: 6px; }
 
       .eq-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
       .eq-bars span {
-        width: 3.5px;
-        border-radius: 99px;
+        width: 3.5px; border-radius: 99px;
         background: linear-gradient(to top, var(--accent), var(--accent-2));
         animation: bounce 1.1s ease-in-out infinite;
       }
@@ -194,272 +173,104 @@
       .eq-bars span:nth-child(3) { height: 65%; animation-delay: 0.4s; }
       .eq-bars span:nth-child(4) { height: 85%; animation-delay: 0.15s; }
       .eq-bars.paused span { animation: none; height: 30%; opacity: 0.5; }
+      @keyframes bounce { 0%, 100% { height: 28%; } 50% { height: 100%; } }
 
-      @keyframes bounce {
-        0%, 100% { height: 28%; }
-        50% { height: 100%; }
+      .header-title { font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+
+      .pill {
+        font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+        background: rgba(168, 85, 247, 0.2); border: 1px solid var(--border-now);
       }
-
-      .header-title {
-        font-size: 14px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+      .pill.vote {
+        background: rgba(245, 158, 11, 0.24); border-color: rgba(251, 191, 36, 0.65); color: #fef3c7;
+        display: none;
       }
+      .pill.vote.show { display: inline-block; }
 
-      .queue-badge {
-        font-size: 12px;
-        font-weight: 700;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: rgba(168, 85, 247, 0.2);
-        border: 1px solid var(--border-now);
-      }
-
-      body[data-theme="liquid"] .queue-badge {
+      body[data-theme="liquid"] .pill {
         background: rgba(255, 255, 255, 0.16);
         border: 1px solid rgba(255, 255, 255, 0.42);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
       }
 
-      .now-playing {
-        background: var(--bg-now);
-        border: 1px solid var(--border-now);
-        border-radius: 16px;
-        padding: 14px;
-        margin-bottom: 14px;
-      }
-
+      .now-playing { background: var(--bg-now); border: 1px solid var(--border-now); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
       body[data-theme="liquid"] .now-playing {
         border-radius: 20px;
-        box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.58), inset 0 -1px 1px rgba(255, 255, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.18);
+        box-shadow: inset 0 1.5px 1px rgba(255,255,255,0.58), inset 0 -1px 1px rgba(255,255,255,0.15), 0 8px 24px rgba(0,0,0,0.18);
       }
 
       .now-row { display: flex; gap: 14px; align-items: center; }
-
-      .cover-wrap {
-        width: 68px;
-        height: 68px;
-        border-radius: 12px;
-        overflow: hidden;
-        flex-shrink: 0;
-        background: rgba(255, 255, 255, 0.08);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-      }
-
+      .cover-wrap { width: 68px; height: 68px; border-radius: 12px; overflow: hidden; flex-shrink: 0; background: rgba(255,255,255,0.08); box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
       .cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .cover-fallback {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 26px;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      }
-
-      body[data-theme="liquid"] .cover-fallback {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
-        border: 1px solid rgba(255, 255, 255, 0.35);
-      }
+      .cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 26px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+      body[data-theme="liquid"] .cover-fallback { background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08)); border: 1px solid rgba(255,255,255,0.35); }
 
       .now-info { min-width: 0; flex: 1; }
-      .now-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--accent-2);
-        margin-bottom: 4px;
-      }
+      .now-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-2); margin-bottom: 4px; }
+      .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); animation: pulse 1.6s infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 
-      .live-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--accent-2);
-        box-shadow: 0 0 10px var(--accent-2);
-        animation: pulse 1.6s infinite;
-      }
+      .now-title { font-size: 17px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+      .now-artist { font-size: 13px; font-weight: 500; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .now-req { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 11.5px; font-weight: 600; background: rgba(0,0,0,0.24); padding: 2px 8px; border-radius: 999px; }
 
-      @keyframes pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.45; transform: scale(0.8); }
-      }
-
-      .now-title {
-        font-size: 17.5px;
-        font-weight: 800;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-bottom: 3px;
-      }
-
-      .now-artist {
-        font-size: 13.5px;
-        font-weight: 500;
-        color: var(--text-sub);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+      .vip-tag {
+        display: inline-flex; align-items: center; gap: 3px;
+        font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        color: #451a03; text-shadow: none; letter-spacing: .04em;
       }
 
       .progress-wrap { margin-top: 12px; }
-      .progress-track {
-        width: 100%;
-        height: 6px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.14);
-        overflow: hidden;
-      }
-      body[data-theme="light"] .progress-track { background: rgba(15, 23, 42, 0.12); }
-      body[data-theme="liquid"] .progress-track { background: rgba(255, 255, 255, 0.2); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22); }
+      .progress-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+      body[data-theme="light"] .progress-track { background: rgba(15,23,42,0.12); }
+      body[data-theme="liquid"] .progress-track { background: rgba(255,255,255,0.2); box-shadow: inset 0 1px 2px rgba(0,0,0,0.22); }
+      .progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.25s linear; }
+      body[data-theme="liquid"] .progress-fill { background: linear-gradient(90deg, rgba(255,255,255,0.85), #ffffff); box-shadow: 0 0 12px rgba(255,255,255,0.75); }
+      .progress-times { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
 
-      .progress-fill {
-        height: 100%;
-        width: 0%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, var(--accent), var(--accent-2));
-        transition: width 0.25s linear;
-      }
-      body[data-theme="liquid"] .progress-fill {
-        background: linear-gradient(90deg, rgba(255, 255, 255, 0.85), #ffffff);
-        box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
-      }
-
-      .progress-times {
-        display: flex;
-        justify-content: space-between;
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--text-muted);
-        margin-top: 5px;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .section-label {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--text-muted);
-        margin-bottom: 8px;
-        padding: 0 2px;
-      }
-
+      .section-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 8px; padding: 0 2px; }
       .queue-list { display: flex; flex-direction: column; gap: 8px; }
 
       .queue-item {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        padding: 9px 11px;
-        border-radius: 13px;
-        background: var(--bg-card);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 13px;
+        background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06);
         animation: slideIn 0.25s ease both;
       }
-
-      body[data-theme="light"] .queue-item { border-color: rgba(15, 23, 42, 0.07); }
+      .queue-item.vip {
+        border-color: rgba(251, 191, 36, 0.55) !important;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(255, 255, 255, 0.06)) !important;
+      }
+      body[data-theme="light"] .queue-item { border-color: rgba(15,23,42,0.07); }
       body[data-theme="liquid"] .queue-item {
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.36), inset 0 -1px 1px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.12);
+        border-radius: 16px; border: 1px solid rgba(255,255,255,0.22);
+        box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.36), inset 0 -1px 1px rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.12);
       }
 
-      @keyframes slideIn {
-        from { opacity: 0; transform: translateY(6px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
+      @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
-      .queue-index {
-        width: 24px;
-        text-align: center;
-        font-size: 13px;
-        font-weight: 800;
-        color: var(--accent);
-        flex-shrink: 0;
-      }
-
-      .queue-cover {
-        width: 42px;
-        height: 42px;
-        border-radius: 9px;
-        overflow: hidden;
-        flex-shrink: 0;
-        background: rgba(255, 255, 255, 0.08);
-      }
+      .queue-index { width: 24px; text-align: center; font-size: 13px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+      .queue-cover { width: 42px; height: 42px; border-radius: 9px; overflow: hidden; flex-shrink: 0; background: rgba(255,255,255,0.08); }
       .queue-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
       .queue-meta { min-width: 0; flex: 1; }
-      .queue-title {
-        font-size: 14.5px;
-        font-weight: 700;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 1.25;
-      }
-
-      .queue-sub {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        color: var(--text-sub);
-        margin-top: 2px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
+      .queue-title-row { display: flex; align-items: center; gap: 6px; }
+      .queue-title { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+      .queue-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .queue-user { color: var(--accent-2); font-weight: 600; }
-      .queue-duration {
-        font-size: 11.5px;
-        font-weight: 600;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-        flex-shrink: 0;
-      }
+      .queue-duration { font-size: 11.5px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 
-      .more-indicator {
-        text-align: center;
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--text-sub);
-        padding: 6px 0 2px;
-      }
-
-      .empty-state {
-        text-align: center;
-        padding: 18px 14px;
-        border-radius: 14px;
-        background: var(--bg-card);
-        color: var(--text-sub);
-        font-size: 13.5px;
-        line-height: 1.5;
-      }
+      .more-indicator { text-align: center; font-size: 12px; font-weight: 700; color: var(--text-sub); padding: 6px 0 2px; }
+      .empty-state { text-align: center; padding: 18px 14px; border-radius: 14px; background: var(--bg-card); color: var(--text-sub); font-size: 13.5px; line-height: 1.5; }
 
       .toast {
-        margin-bottom: 10px;
-        padding: 9px 14px;
-        border-radius: 12px;
+        margin-bottom: 10px; padding: 9px 14px; border-radius: 12px;
         background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(16, 185, 129, 0.18));
         border: 1px solid rgba(74, 222, 128, 0.45);
-        font-size: 12.5px;
-        font-weight: 700;
-        color: #fff;
-        display: none;
-        animation: slideIn 0.25s ease;
+        font-size: 12.5px; font-weight: 700; color: #fff;
+        display: none; animation: slideIn 0.25s ease;
       }
+      .toast.vip { background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(234, 179, 8, 0.22)); border-color: rgba(251, 191, 36, 0.75); }
+      .toast.skip { background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), rgba(99, 102, 241, 0.2)); border-color: rgba(147, 197, 253, 0.6); }
       .toast.show { display: block; }
     </style>
   </head>
@@ -473,7 +284,10 @@
             </div>
             <div id="headerTitle" class="header-title">HÀNG CHỜ BÀI HÁT</div>
           </div>
-          <div id="queueBadge" class="queue-badge">0 bài</div>
+          <div class="header-right">
+            <div id="voteBadge" class="pill vote"></div>
+            <div id="queueBadge" class="pill">0 bài</div>
+          </div>
         </div>
 
         <div id="toast" class="toast"></div>
@@ -506,20 +320,20 @@
       const npWrapEl = document.getElementById("nowPlayingWrap");
       const queueWrapEl = document.getElementById("queueWrap");
       const badgeEl = document.getElementById("queueBadge");
+      const voteBadgeEl = document.getElementById("voteBadge");
       const eqBarsEl = document.getElementById("eqBars");
       const toastEl = document.getElementById("toast");
 
       let currentNowPlaying = null;
       let currentQueue = [];
-      let knownQueueIds = new Set();
-      let initializedQueue = false;
+      let lastNpSig = null;
       let toastTimer = null;
       let progressAnchor = { posMs: 0, durationMs: 0, timestamp: 0, isPlaying: false };
 
       function escapeHtml(value) {
-        return String(value ?? "").replace(/[&<>"']/g, (ch) => {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-        });
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
       }
 
       function formatTime(ms) {
@@ -530,29 +344,52 @@
         return `${min}:${sec < 10 ? "0" : ""}${sec}`;
       }
 
-      function showToast(text) {
+      function showToast(text, kind = "info") {
         toastEl.textContent = text;
-        toastEl.classList.add("show");
+        toastEl.className = "toast show" + (kind === "vip" ? " vip" : kind === "skip" ? " skip" : "");
         if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3500);
+        toastTimer = setTimeout(() => { toastEl.className = "toast"; }, 4000);
       }
 
       function updateVisibility() {
         const hasAny = Boolean(currentNowPlaying && currentNowPlaying.title) || currentQueue.length > 0;
-        if (CONFIG.hideEmpty && !hasAny) {
-          panelEl.classList.add("hidden");
-        } else {
-          panelEl.classList.remove("hidden");
+        panelEl.classList.toggle("hidden", CONFIG.hideEmpty && !hasAny);
+      }
+
+      function renderVoteSkip(v) {
+        if (!v || !v.required || v.current <= 0) {
+          voteBadgeEl.classList.remove("show");
+          return;
         }
+        voteBadgeEl.textContent = `⏭ ${v.current}/${v.required}`;
+        voteBadgeEl.classList.add("show");
       }
 
       function renderNowPlaying(np) {
         currentNowPlaying = np;
         updateVisibility();
 
+        const durationMs = Number(np?.durationMs) || 0;
+        const posMs = Number(np?.progressMs) || 0;
+        progressAnchor = {
+          posMs,
+          durationMs,
+          timestamp: np?.isPlaying ? Date.now() : 0,
+          isPlaying: Boolean(np?.isPlaying),
+        };
+
+        const sig = np ? `${np.title}|${np.artist}|${np.coverUrl || ""}|${np.isPlaying}|${np.requestedBy || ""}|${np.isPriority}` : "empty";
+        if (sig === lastNpSig) {
+          const fill = document.getElementById("progressFill");
+          const timeNow = document.getElementById("timeNow");
+          if (fill && durationMs > 0) fill.style.width = Math.min(100, (posMs / durationMs) * 100).toFixed(1) + "%";
+          if (timeNow) timeNow.textContent = formatTime(posMs);
+          return;
+        }
+        lastNpSig = sig;
+
         if (!np || !np.title) {
           eqBarsEl.classList.add("paused");
-          progressAnchor = { posMs: 0, durationMs: 0, timestamp: 0, isPlaying: false };
           npWrapEl.innerHTML = `
             <div class="now-playing">
               <div class="now-row">
@@ -560,7 +397,7 @@
                 <div class="now-info">
                   <div class="now-label"><span class="live-dot"></span>Sẵn sàng</div>
                   <div class="now-title">Chưa có bài đang phát</div>
-                  <div class="now-artist">Mở Spotify và phát nhạc để bắt đầu</div>
+                  <div class="now-artist">Bình luận !sr &lt;tên bài hát&gt; để mở nhạc!</div>
                 </div>
               </div>
             </div>
@@ -568,22 +405,14 @@
           return;
         }
 
-        if (np.isPlaying) eqBarsEl.classList.remove("paused");
-        else eqBarsEl.classList.add("paused");
-
-        const durationMs = Number(np.durationMs) || 0;
-        const posMs = Number(np.progressMs) || 0;
-        progressAnchor = {
-          posMs,
-          durationMs,
-          timestamp: np.isPlaying ? Date.now() : 0,
-          isPlaying: Boolean(np.isPlaying),
-        };
-
+        eqBarsEl.classList.toggle("paused", !np.isPlaying);
         const coverHtml = np.coverUrl
           ? `<img src="${escapeHtml(np.coverUrl)}" alt="" />`
           : `<div class="cover-fallback">🎵</div>`;
         const pct = durationMs > 0 ? Math.min(100, (posMs / durationMs) * 100) : 0;
+        const reqHtml = np.requestedBy
+          ? `<div class="now-req">${np.isPriority ? '<span class="vip-tag">👑 VIP</span>' : ""}<span>@${escapeHtml(np.requestedBy)}</span></div>`
+          : "";
 
         npWrapEl.innerHTML = `
           <div class="now-playing">
@@ -592,7 +421,8 @@
               <div class="now-info">
                 <div class="now-label"><span class="live-dot"></span>${np.isPlaying ? "Đang phát" : "Tạm dừng"}</div>
                 <div class="now-title">${escapeHtml(np.title)}</div>
-                <div class="now-artist">${escapeHtml(np.artist || "Unknown Artist")}</div>
+                <div class="now-artist">${escapeHtml(np.artist || "YouTube")}</div>
+                ${reqHtml}
               </div>
             </div>
             ${
@@ -614,16 +444,6 @@
 
       function renderQueue(list) {
         const items = Array.isArray(list) ? list : [];
-        if (initializedQueue) {
-          for (const req of items) {
-            if (req.id && !knownQueueIds.has(req.id)) {
-              showToast(`🎵 + ${req.title} — order bởi @${req.requestedBy}`);
-            }
-          }
-        }
-        knownQueueIds = new Set(items.map((r) => r.id));
-        initializedQueue = true;
-
         currentQueue = items;
         badgeEl.textContent = `${items.length} bài chờ`;
         updateVisibility();
@@ -631,7 +451,8 @@
         if (items.length === 0) {
           queueWrapEl.innerHTML = `
             <div class="empty-state">
-              Hàng chờ trống — bình luận <b>!sr tên bài hát</b> để order nhạc!
+              Hàng chờ trống — bình luận <b>!sr tên bài hát</b> để order nhạc!<br/>
+              <span style="font-size:12px;opacity:.8">👑 Tặng quà để đẩy bài lên đầu hàng chờ!</span>
             </div>
           `;
           return;
@@ -646,14 +467,18 @@
               ? `<img src="${escapeHtml(req.coverUrl)}" alt="" />`
               : `<div class="cover-fallback" style="font-size:18px;">🎶</div>`;
             const dur = req.durationMs > 0 ? `<div class="queue-duration">${formatTime(req.durationMs)}</div>` : "";
+            const vipBadge = req.isPriority ? `<span class="vip-tag">👑 VIP</span>` : "";
             return `
-              <div class="queue-item" style="animation-delay: ${idx * 35}ms">
+              <div class="queue-item ${req.isPriority ? "vip" : ""}" style="animation-delay: ${idx * 35}ms">
                 <div class="queue-index">#${idx + 1}</div>
                 <div class="queue-cover">${thumb}</div>
                 <div class="queue-meta">
-                  <div class="queue-title">${escapeHtml(req.title)}</div>
+                  <div class="queue-title-row">
+                    ${vipBadge}
+                    <div class="queue-title">${escapeHtml(req.title)}</div>
+                  </div>
                   <div class="queue-sub">
-                    <span>${escapeHtml(req.artist || "Unknown")}</span>
+                    <span>${escapeHtml(req.artist || "")}</span>
                     <span>•</span>
                     <span class="queue-user">@${escapeHtml(req.requestedBy)}</span>
                   </div>
@@ -688,22 +513,29 @@
         renderNowPlaying({
           title: "Chúng Ta Của Tương Lai",
           artist: "Sơn Tùng M-TP",
+          requestedBy: "minhanh_99",
+          isPriority: true,
           isPlaying: true,
           progressMs: 78000,
           durationMs: 249000,
         });
         renderQueue([
-          { id: "d1", title: "Nơi Này Có Anh", artist: "Sơn Tùng M-TP", requestedBy: "hoangnam_live", durationMs: 260000 },
+          { id: "d1", title: "Nơi Này Có Anh", artist: "Sơn Tùng M-TP", requestedBy: "hoangnam_live", durationMs: 260000, isPriority: true },
           { id: "d2", title: "Thiên Lý Ơi", artist: "Jack - J97", requestedBy: "linhchi_cute", durationMs: 221000 },
           { id: "d3", title: "See Tình", artist: "Hoàng Thùy Linh", requestedBy: "tuananh_gg", durationMs: 185000 },
           { id: "d4", title: "Waiting For You", artist: "MONO, Onionn", requestedBy: "khanhvy_2k", durationMs: 266000 },
           { id: "d5", title: "Cắt Đôi Nỗi Sầu", artist: "Tăng Duy Tân", requestedBy: "ngocmai_07", durationMs: 183000 },
           { id: "d6", title: "Bật Tình Yêu Lên", artist: "Tăng Duy Tân, Hòa Minzy", requestedBy: "duykhanh_tv", durationMs: 215000 },
         ]);
+        renderVoteSkip({ current: 1, required: 3 });
       } else {
         const socket = io();
         socket.on("nowplaying:update", renderNowPlaying);
         socket.on("queue:update", renderQueue);
+        socket.on("voteskip:update", renderVoteSkip);
+        socket.on("overlay:toast", (payload) => {
+          if (payload && payload.text) showToast(payload.text, payload.kind);
+        });
       }
     </script>
   </body>

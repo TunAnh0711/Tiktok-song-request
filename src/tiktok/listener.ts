@@ -1,36 +1,43 @@
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { env } from '../config/env.js';
-import type { ChatMessage } from '../types/index.js';
+import type { ChatMessage, GiftEvent } from '../types/index.js';
 
 /**
- * Wrapper around tiktok-live-connector v2 that isolates the rest of the app from
- * the library. It emits normalized ChatMessage objects and auto-reconnects with
- * exponential backoff when the LIVE ends or the network blips.
- *
- * Payload shape verified against the installed v2.4.0 types: WebcastEvent.CHAT
- * delivers the raw `tiktok-live-proto/v3` WebcastChatMessage, where the text is
- * `content` and the user's handle is `user.displayId` (NOT the legacy
- * `comment` / `user.uniqueId`). Re-verify on library upgrades.
+ * Wrapper around tiktok-live-connector v2 that emits normalized ChatMessage and
+ * GiftEvent objects and auto-reconnects with exponential backoff.
  */
 
-/** Minimal shape of the v3-proto chat payload — only the fields we read. */
 interface TikTokChatPayload {
   content?: string;
   user?: {
     displayId?: string;
+    uniqueId?: string;
     nickname?: string;
   };
 }
 
-/**
- * The library types its emitter surface via `typed-emitter`, whose CJS type
- * declarations fail to resolve under moduleResolution NodeNext — instances
- * appear to lack `.on()` at compile time even though the class extends
- * EventEmitter at runtime. This interface restores typed access to exactly the
- * events we consume (payloads verified against the installed v2.4.0 types).
- */
+interface TikTokGiftPayload {
+  giftName?: string;
+  gift?: {
+    name?: string;
+    diamond_count?: number;
+    diamondCount?: number;
+    type?: number;
+  };
+  diamondCount?: number;
+  repeatCount?: number;
+  repeatEnd?: boolean;
+  giftType?: number;
+  user?: {
+    displayId?: string;
+    uniqueId?: string;
+    nickname?: string;
+  };
+}
+
 interface ConnectionEventSource {
   on(event: WebcastEvent.CHAT, handler: (data: TikTokChatPayload) => void): void;
+  on(event: WebcastEvent.GIFT, handler: (data: TikTokGiftPayload) => void): void;
   on(event: WebcastEvent.STREAM_END, handler: () => void): void;
   on(event: ControlEvent.CONNECTED, handler: (state: unknown) => void): void;
   on(event: ControlEvent.DISCONNECTED, handler: () => void): void;
@@ -48,7 +55,12 @@ export interface TikTokListener {
   isConnected: () => boolean;
 }
 
-export function createTikTokListener(onChat: (msg: ChatMessage) => void): TikTokListener {
+export interface TikTokListenerHandlers {
+  onChat: (msg: ChatMessage) => void;
+  onGift?: (gift: GiftEvent) => void;
+}
+
+export function createTikTokListener(handlers: TikTokListenerHandlers): TikTokListener {
   let connected = false;
   let connection = buildConnection();
   let reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
@@ -56,24 +68,47 @@ export function createTikTokListener(onChat: (msg: ChatMessage) => void): TikTok
   let manuallyStopped = false;
 
   function buildConnection(): TikTokLiveConnection {
-    const conn = new TikTokLiveConnection(env.TIKTOK_USERNAME, {
-      signApiKey: env.EULER_API_KEY,
-    });
+    const options: Record<string, unknown> = {};
+    if (env.EULER_API_KEY) {
+      options.signApiKey = env.EULER_API_KEY;
+    }
+    const conn = new TikTokLiveConnection(env.TIKTOK_USERNAME, options);
     const events = conn as unknown as ConnectionEventSource;
 
     events.on(WebcastEvent.CHAT, (data: TikTokChatPayload) => {
       const comment = data.content?.trim();
       if (!comment) return;
-      onChat({
-        uniqueId: data.user?.displayId ?? UNKNOWN_USER,
-        nickname: data.user?.nickname ?? data.user?.displayId ?? UNKNOWN_USER,
+      const handle = data.user?.displayId ?? data.user?.uniqueId ?? UNKNOWN_USER;
+      handlers.onChat({
+        uniqueId: handle,
+        nickname: data.user?.nickname ?? handle,
         comment,
+      });
+    });
+
+    events.on(WebcastEvent.GIFT, (data: TikTokGiftPayload) => {
+      if (!handlers.onGift) return;
+      // Streakable gifts (type 1) fire repeatedly until repeatEnd === true
+      const giftType = data.giftType ?? data.gift?.type ?? 0;
+      if (giftType === 1 && !data.repeatEnd) return;
+
+      const handle = data.user?.displayId ?? data.user?.uniqueId ?? UNKNOWN_USER;
+      const repeatCount = Math.max(1, Number(data.repeatCount) || 1);
+      const unitDiamonds = Number(data.diamondCount ?? data.gift?.diamondCount ?? data.gift?.diamond_count) || 1;
+      const giftName = data.giftName ?? data.gift?.name ?? 'Gift';
+
+      handlers.onGift({
+        uniqueId: handle,
+        nickname: data.user?.nickname ?? handle,
+        giftName,
+        diamondCount: unitDiamonds * repeatCount,
+        repeatCount,
       });
     });
 
     events.on(ControlEvent.CONNECTED, (state: unknown) => {
       connected = true;
-      reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS; // reset backoff on a healthy connection
+      reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
       const roomId = isRecord(state) && state.roomId != null ? String(state.roomId) : 'unknown';
       console.log(`[tiktok] connected to @${env.TIKTOK_USERNAME}'s LIVE (room ${roomId})`);
     });
@@ -122,16 +157,12 @@ export function createTikTokListener(onChat: (msg: ChatMessage) => void): TikTok
     },
     disconnect: async () => {
       manuallyStopped = true;
-      connected = false;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
-      try {
-        await connection.disconnect();
-      } catch (error) {
-        console.error(`[tiktok] disconnect error: ${describeError(error)}`);
-      }
+      connected = false;
+      await connection.disconnect();
     },
     isConnected: () => connected,
   };
@@ -143,7 +174,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error !== null) {
+  if (isRecord(error)) {
     try {
       return JSON.stringify(error);
     } catch {

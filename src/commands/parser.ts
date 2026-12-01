@@ -6,8 +6,8 @@ import type { ParsedCommand } from '../types/index.js';
  * recognized command. Matching is case-insensitive; whitespace is collapsed.
  */
 
-/** Mod-only command to skip the current track. Recognized here, acted on later. */
 export const SKIP_COMMAND = '!skip';
+export const VOTE_SKIP_COMMAND = '!voteskip';
 
 const WHITESPACE = /\s+/g;
 
@@ -17,16 +17,14 @@ export function parseCommand(comment: string): ParsedCommand | null {
 
   const lower = normalized.toLowerCase();
 
-  // Standalone !skip (no args).
-  if (lower === SKIP_COMMAND) {
+  if (lower === SKIP_COMMAND || lower === VOTE_SKIP_COMMAND) {
     return { command: SKIP_COMMAND, args: '' };
   }
 
-  // Song request: must start with the configured prefix followed by a space.
   const prefix = env.COMMAND_PREFIX.toLowerCase();
   if (lower === prefix || lower.startsWith(`${prefix} `)) {
     const args = normalized.slice(env.COMMAND_PREFIX.length).trim();
-    if (args.length === 0) return null; // "!sr" with nothing after it — ignore.
+    if (args.length === 0) return null;
     return { command: prefix, args };
   }
 

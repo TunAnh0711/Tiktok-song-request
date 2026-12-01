@@ -1,13 +1,24 @@
 /**
- * Shared interfaces for everything that crosses a module boundary.
- * Keep this file free of runtime logic — types only.
+ * Shared interfaces across all modules (types only, no runtime logic).
  */
 
-/** A single chat comment, normalized away from the TikTok library's shape. */
+export type PlayerMode = 'youtube' | 'spotify';
+export type TrackSource = 'youtube' | 'spotify';
+
+/** A single chat comment normalized from tiktok-live-connector. */
 export interface ChatMessage {
   uniqueId: string;
   nickname: string;
   comment: string;
+}
+
+/** Normalized TikTok gift event used for VIP priority queue. */
+export interface GiftEvent {
+  uniqueId: string;
+  nickname: string;
+  giftName: string;
+  diamondCount: number;
+  repeatCount: number;
 }
 
 /** Result of parsing a chat comment into a bot command. */
@@ -16,16 +27,20 @@ export interface ParsedCommand {
   args: string;
 }
 
-/** A song request as it lives in the in-memory queue / overlay. */
+/** A song request living in the queue / overlay. */
 export interface SongRequest {
   id: string;
+  source: TrackSource;
   trackUri: string;
+  videoId?: string;
   title: string;
   artist: string;
   coverUrl?: string | null;
   durationMs?: number;
   requestedBy: string;
   requestedAt: number;
+  isPriority?: boolean;
+  giftCoins?: number;
 }
 
 /** Typed result of attempting to add a request to the local queue. */
@@ -33,7 +48,7 @@ export type QueueAddResult =
   | { ok: true; request: SongRequest }
   | { ok: false; reason: 'QUEUE_FULL' | 'DUPLICATE' };
 
-/** A track as returned by a Spotify search, trimmed to what we need. */
+/** A track returned by Spotify or YouTube search. */
 export interface SpotifyTrack {
   uri: string;
   title: string;
@@ -42,24 +57,54 @@ export interface SpotifyTrack {
   durationMs: number;
 }
 
-/** Why a Spotify queue attempt failed, in terms the caller can act on. */
+export interface YouTubeTrack {
+  videoId: string;
+  uri: string;
+  title: string;
+  artist: string;
+  coverUrl: string | null;
+  durationMs: number;
+}
+
 export type QueueFailureReason =
   | 'NO_ACTIVE_DEVICE'
   | 'NOT_PREMIUM'
   | 'UNAUTHORIZED'
   | 'UNKNOWN';
 
-/** Typed union for the Spotify "add to queue" call — never throws for expected states. */
 export type QueueResult =
   | { ok: true }
   | { ok: false; reason: QueueFailureReason; message: string };
 
-/** Currently-playing snapshot pushed to the overlay. */
+/** Currently-playing snapshot pushed to the overlay and dashboard. */
 export interface NowPlaying {
+  source: TrackSource;
+  trackUri?: string;
+  videoId?: string;
   title: string;
   artist: string;
   coverUrl?: string | null;
+  requestedBy?: string;
+  isPriority?: boolean;
   isPlaying: boolean;
   progressMs: number;
   durationMs: number;
+}
+
+export interface VoteSkipState {
+  current: number;
+  required: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  source: TrackSource;
+  trackUri: string;
+  videoId?: string;
+  title: string;
+  artist: string;
+  coverUrl?: string | null;
+  requestedBy: string;
+  isPriority?: boolean;
+  playedAt: number;
 }

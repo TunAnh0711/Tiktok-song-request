@@ -200,6 +200,8 @@ export async function getCurrentlyPlaying(): Promise<NowPlaying | null> {
   const data = (await response.json()) as SpotifyCurrentlyPlayingResponse;
   if (!data.item) return null;
   return {
+    source: 'spotify',
+    trackUri: data.item.uri,
     title: data.item.name,
     artist: firstArtistName(data.item),
     coverUrl: bestCoverUrl(data.item),

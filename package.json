@@ -1,7 +1,7 @@
 {
-  "name": "tiktok-song-bot",
-  "version": "1.0.0",
-  "description": "A TikTok LIVE song-request bot that turns !sr chat comments into Spotify queue additions with a real-time overlay.",
+  "name": "tiktok-song-request",
+  "version": "2.0.0",
+  "description": "TikTok LIVE Song Request Bot with Free YouTube Web Player, optional Spotify Premium, VIP Gift Priority, Vote-Skip, Blacklist, and Liquid Glass Overlay.",
   "type": "module",
   "engines": {
     "node": ">=18"
@@ -9,10 +9,11 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "tsc",
-    "start": "node dist/main.js"
+    "start": "npm run build && node dist/main.js",
+    "run": "node dist/main.js"
   },
   "dependencies": {
-    "cloudflared": "^0.9.0",
+    "cloudflared": "^0.7.1",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "socket.io": "^4.7.5",
@@ -24,8 +25,5 @@
     "@types/node": "^20.14.0",
     "tsx": "^4.16.0",
     "typescript": "^5.5.0"
-  },
-  "allowScripts": {
-    "esbuild@0.28.1": true
   }
 }

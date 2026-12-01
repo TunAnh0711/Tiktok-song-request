@@ -1,17 +1,13 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import type { PlayerMode } from '../types/index.js';
 
 /**
  * Loads and validates all environment configuration at startup.
- *
- * The four credential values are allowed to be missing or left as the
- * .env.example placeholders — in that case the app boots into "setup mode"
- * (browser wizard at /setup) instead of exiting, so a non-technical user can
- * configure everything without touching files. Structural values (port,
- * cooldowns) still hard-fail when malformed.
+ * Supports YouTube Web Player mode (free, no Spotify Premium required)
+ * as well as Spotify Premium mode.
  */
 
-/** Placeholder values from .env.example that count as "not configured yet". */
 const PLACEHOLDER_VALUES = new Set([
   'yourhandle',
   'your_euler_stream_api_key',
@@ -25,7 +21,6 @@ const credential = () =>
     .default('')
     .transform((value) => (PLACEHOLDER_VALUES.has(value.trim()) ? '' : value.trim()));
 
-/** Split a comma-separated handle list into normalized, @-stripped, lowercased handles. */
 const parseHandleList = (value: string | undefined): string[] =>
   (value ?? '')
     .split(',')
@@ -33,6 +28,7 @@ const parseHandleList = (value: string | undefined): string[] =>
     .filter((entry) => entry.length > 0);
 
 const envSchema = z.object({
+  PLAYER_MODE: z.enum(['youtube', 'spotify']).default('youtube'),
   TIKTOK_USERNAME: credential().transform((value) => value.replace(/^@/, '').toLowerCase()),
   EULER_API_KEY: credential(),
   SPOTIFY_CLIENT_ID: credential(),
@@ -43,8 +39,11 @@ const envSchema = z.object({
     .default('http://127.0.0.1:8888/callback'),
   PORT: z.coerce.number().int().positive().default(8888),
   COMMAND_PREFIX: z.string().min(1).default('!sr'),
-  USER_COOLDOWN_SECONDS: z.coerce.number().int().nonnegative().default(60),
+  USER_COOLDOWN_SECONDS: z.coerce.number().int().nonnegative().default(30),
   MAX_QUEUE_SIZE: z.coerce.number().int().positive().default(50),
+  MAX_SONG_DURATION_MINUTES: z.coerce.number().int().nonnegative().default(10),
+  GIFT_PRIORITY_MIN_COINS: z.coerce.number().int().nonnegative().default(1),
+  VOTE_SKIP_THRESHOLD: z.coerce.number().int().nonnegative().default(3),
   MOD_USERNAMES: z
     .string()
     .optional()
@@ -62,22 +61,20 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-/** Fully validated, immutable configuration object used across the app. */
 export const env = Object.freeze(parsed.data);
 
 export type Env = typeof env;
 
-const REQUIRED_CREDENTIALS = [
-  'TIKTOK_USERNAME',
-  'EULER_API_KEY',
-  'SPOTIFY_CLIENT_ID',
-  'SPOTIFY_CLIENT_SECRET',
-] as const;
+function computeMissingCredentials(mode: PlayerMode): readonly string[] {
+  const missing: string[] = [];
+  if (env.TIKTOK_USERNAME.length === 0) missing.push('TIKTOK_USERNAME');
+  if (mode === 'spotify') {
+    if (env.SPOTIFY_CLIENT_ID.length === 0) missing.push('SPOTIFY_CLIENT_ID');
+    if (env.SPOTIFY_CLIENT_SECRET.length === 0) missing.push('SPOTIFY_CLIENT_SECRET');
+  }
+  return missing;
+}
 
-/** Which credentials are still unset — drives the /setup wizard. */
-export const setupMissing: readonly string[] = REQUIRED_CREDENTIALS.filter(
-  (key) => env[key].length === 0,
-);
+export const setupMissing: readonly string[] = computeMissingCredentials(env.PLAYER_MODE);
 
-/** True when the app should boot into setup mode instead of connecting. */
 export const needsSetup = setupMissing.length > 0;

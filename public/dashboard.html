@@ -3,39 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TikSR — Bảng điều khiển Song Request</title>
+<title>TikTok Song Request — Dashboard</title>
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#f0f6fc; --muted:#8b949e; --accent:#1db954; --warn:#f59e0b; --danger:#ef4444; --purple:#a855f7; }
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#f0f6fc; --muted:#8b949e; --accent:#22c55e; --warn:#f59e0b; --danger:#ef4444; --purple:#a855f7; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem 1rem 4rem; display: flex; justify-content: center; }
-  .wrap { width: 100%; max-width: 760px; }
-  h1 { font-size: 1.5rem; margin: 0 0 1.1rem; display: flex; align-items: center; justify-content: space-between; }
+  .wrap { width: 100%; max-width: 960px; }
+  h1 { font-size: 1.45rem; margin: 0 0 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+  .badge { font-size: .78rem; padding: .22rem .6rem; border-radius: 999px; background: rgba(168,85,247,.18); border: 1px solid rgba(168,85,247,.45); color: #e9d5ff; font-weight: 700; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
-  @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.05rem 1.2rem; margin-bottom: .9rem; }
-  .row { display: flex; align-items: center; gap: .75rem; }
-  .dot { width: 11px; height: 11px; border-radius: 50%; background: #555; flex: none; }
+  .row { display: flex; align-items: center; gap: .7rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
   .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
   .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-  .dot.err { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-  .label { font-weight: 700; font-size: .96rem; }
-  .state { color: var(--muted); font-size: .88rem; margin-top: .2rem; }
-  .btn { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem .95rem; border-radius: 8px; background: var(--accent); color: #04240f; font-weight: 700; text-decoration: none; border: 0; font-size: .88rem; cursor: pointer; }
+  .label { font-weight: 700; font-size: .95rem; }
+  .state { color: var(--muted); font-size: .86rem; margin-top: .2rem; line-height: 1.45; }
+  .btn { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem .9rem; border-radius: 8px; background: var(--accent); color: #052e16; font-weight: 700; text-decoration: none; border: 0; font-size: .86rem; cursor: pointer; }
   .btn:hover { opacity: .92; }
   .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
   .btn.purple { background: linear-gradient(135deg, #7c3aed, #ec4899); color: #fff; }
-  .btn.danger { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .btn.gold { background: rgba(245,158,11,.18); border: 1px solid rgba(251,191,36,.5); color: #fde68a; }
+  .btn.danger { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
   .btn.sm { padding: .3rem .65rem; font-size: .8rem; }
-  .np { color: var(--muted); font-size: .86rem; margin-top: .35rem; }
-  .np b { color: var(--text); }
-  code { background: #090c10; padding: .2rem .5rem; border-radius: 6px; font-size: .82rem; word-break: break-all; display: inline-block; }
-  input, select {
-    background: #0d1117; border: 1px solid var(--line); color: var(--text);
-    padding: .5rem .7rem; border-radius: 8px; font-size: .88rem; font-family: inherit;
-  }
-  .field { display: flex; flex-direction: column; gap: .3rem; font-size: .82rem; color: var(--muted); font-weight: 600; }
-  .queue-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem .2rem; border-top: 1px solid rgba(255,255,255,.06); }
+  code { background: #090c10; padding: .25rem .55rem; border-radius: 6px; font-size: .8rem; word-break: break-all; display: inline-block; }
+  input, select { background: #0d1117; border: 1px solid var(--line); color: var(--text); padding: .5rem .7rem; border-radius: 8px; font-size: .86rem; font-family: inherit; }
+  .field { display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+  .queue-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .2rem; border-top: 1px solid rgba(255,255,255,.06); }
   .queue-row:first-child { border-top: none; }
+  .vip-pill { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #451a03; font-size: .7rem; font-weight: 800; padding: 2px 6px; border-radius: 999px; margin-right: 4px; }
+  .yt-box { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; margin-top: .65rem; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+  .tag { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.07); border: 1px solid var(--line); padding: .2rem .55rem; border-radius: 999px; font-size: .78rem; }
+  .tag button { background: none; border: 0; color: #fca5a5; cursor: pointer; font-weight: 700; padding: 0; }
   .foot { text-align: center; margin-top: 1.2rem; }
   .foot a { color: var(--muted); font-size: .85rem; text-decoration: none; }
   .foot a:hover { color: var(--text); }
@@ -44,8 +45,8 @@
 <body>
 <div class="wrap">
   <h1>
-    <span>🎵 TikSR — Song Request Bot</span>
-    <span style="font-size:.82rem; color:var(--muted); font-weight:500;">Cổng <span id="portText">8888</span></span>
+    <span>🎵 TikTok Song Request Studio</span>
+    <span class="badge" id="modeBadge">YOUTUBE PLAYER</span>
   </h1>
 
   <div class="grid2">
@@ -54,99 +55,135 @@
         <div class="label">TikTok LIVE</div>
         <div class="state" id="tkState">Đang kiểm tra...</div>
       </div></div>
+      <div class="state" id="rulesSummary" style="margin-top:.6rem"></div>
     </div>
 
-    <div class="card">
-      <div class="row"><div class="dot" id="spDot"></div><div style="flex:1; min-width:0;">
-        <div class="label">Spotify</div>
-        <div class="state" id="spState">Đang kiểm tra...</div>
-        <div class="np" id="np"></div>
-        <div style="margin-top:.55rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+    <div class="card" id="playerStatusCard">
+      <div class="row"><div class="dot" id="plDot"></div><div style="flex:1; min-width:0;">
+        <div class="label" id="plLabel">Trình phát nhạc</div>
+        <div class="state" id="plState">Đang khởi tạo...</div>
+        <div class="state" id="npText" style="color:var(--text); font-weight:600;"></div>
+        <div style="margin-top:.55rem; display:flex; gap:.45rem; flex-wrap:wrap;">
           <a class="btn sm" id="spBtn" href="/login" style="display:none">Kết nối Spotify</a>
-          <button class="btn ghost sm" id="skipBtn">⏭ Bỏ qua bài đang phát</button>
+          <button class="btn ghost sm" id="skipBtn">⏭ Bỏ qua bài</button>
         </div>
       </div></div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between; margin-bottom:.75rem;">
-      <div class="label">🎨 Tùy chỉnh Overlay (Liquid Glass &amp; Themes)</div>
-      <a class="btn ghost sm" id="previewLink" href="/overlay?demo=1" target="_blank">👁 Mở xem thử</a>
+  <!-- Built-in YouTube Player (visible in youtube mode) -->
+  <div class="card" id="ytPlayerCard" style="display:none">
+    <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+      <div class="label">▶ Trình phát YouTube tích hợp (Miễn phí — Tự động chuyển bài)</div>
+      <div class="row" style="gap:.4rem">
+        <button class="btn ghost sm" id="ytToggleBtn">⏯ Phát / Tạm dừng</button>
+        <button class="btn ghost sm" id="ytNextBtn">⏭ Bài tiếp</button>
+      </div>
+    </div>
+    <div class="yt-box"><div id="ytPlayer"></div></div>
+    <div class="state" style="margin-top:.45rem;">Giữ tab Dashboard này mở khi live để nhạc tự động phát và đồng bộ thanh tiến trình lên Overlay.</div>
+  </div>
+
+  <div class="grid2">
+    <!-- Queue Manager -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:.65rem;">
+        <div class="label">🎶 Hàng chờ (<span id="qCount">0</span>)</div>
+        <button class="btn danger sm" id="clearBtn">🗑 Xóa hết</button>
+      </div>
+      <form id="addForm" style="display:flex; gap:.45rem; margin-bottom:.65rem;">
+        <input id="addQuery" type="text" placeholder="Tên bài hát hoặc dán link YouTube/Spotify..." style="flex:1;" />
+        <button class="btn sm" type="submit">+ Thêm</button>
+      </form>
+      <div id="addMsg" class="state" style="margin-bottom:.4rem;"></div>
+      <div id="queueList" class="state">Chưa có bài nào trong hàng chờ.</div>
     </div>
 
-    <div class="grid2" style="margin-bottom:.75rem;">
-      <label class="field">Giao diện
-        <select id="ovTheme">
-          <option value="liquid">Liquid Glass (Kính lỏng trong suốt)</option>
-          <option value="glass">Glassmorphism (Kính mờ tím hồng)</option>
-          <option value="neon">Neon Gaming (Xanh - Hồng)</option>
-          <option value="dark">Spotify Dark (Xanh lá)</option>
-          <option value="light">Light Clean (Nền sáng)</option>
-        </select>
-      </label>
-      <label class="field">Số bài chờ hiển thị tối đa
-        <input type="number" id="ovMax" value="8" min="1" max="25" />
-      </label>
-      <label class="field">Chiều rộng khung (px)
-        <input type="number" id="ovWidth" value="480" min="320" max="900" step="20" />
-      </label>
-      <label class="field">Độ phóng to (Scale)
-        <input type="number" id="ovScale" value="1" min="0.6" max="2" step="0.05" />
-      </label>
-    </div>
-
-    <div style="display:flex; gap:1.2rem; flex-wrap:wrap; margin-bottom:.8rem; font-size:.86rem;">
-      <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer;">
-        <input type="checkbox" id="ovHideEmpty" /> Tự ẩn khi trống
-      </label>
-      <label style="display:flex; align-items:center; gap:.4rem; cursor:pointer;">
-        <input type="checkbox" id="ovDemo" /> Kèm dữ liệu mẫu (Demo)
-      </label>
-    </div>
-
-    <div style="background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:10px; padding:.75rem;">
-      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
-        <span style="font-size:.84rem; font-weight:700;">Link Overlay cho OBS / TikTok LIVE Studio:</span>
-        <div style="display:flex; gap:.4rem;">
-          <button class="btn purple sm" id="tunnelBtn">🌐 Bật link HTTPS (cho TikTok LIVE Studio)</button>
+    <!-- Overlay Customizer & HTTPS Tunnel -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:.65rem;">
+        <div class="label">✨ Tùy chỉnh Overlay</div>
+        <a class="btn ghost sm" id="previewLink" href="/overlay?demo=1" target="_blank">👁 Xem thử</a>
+      </div>
+      <div class="grid2" style="margin-bottom:.65rem;">
+        <label class="field">Theme
+          <select id="ovTheme">
+            <option value="liquid">Liquid Glass (Kính lỏng)</option>
+            <option value="glass">Glassmorphism</option>
+            <option value="neon">Neon Gaming</option>
+            <option value="dark">Spotify Dark</option>
+            <option value="light">Light Clean</option>
+          </select>
+        </label>
+        <label class="field">Số bài chờ tối đa
+          <input type="number" id="ovMax" value="8" min="1" max="25" />
+        </label>
+        <label class="field">Chiều rộng (px)
+          <input type="number" id="ovWidth" value="480" min="320" max="900" step="20" />
+        </label>
+        <label class="field">Scale
+          <input type="number" id="ovScale" value="1" min="0.6" max="2" step="0.05" />
+        </label>
+      </div>
+      <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:.7rem; font-size:.82rem;">
+        <label style="display:flex; align-items:center; gap:.35rem; cursor:pointer;"><input type="checkbox" id="ovHideEmpty" /> Tự ẩn khi trống</label>
+        <label style="display:flex; align-items:center; gap:.35rem; cursor:pointer;"><input type="checkbox" id="ovDemo" /> Kèm bài mẫu Demo</label>
+      </div>
+      <div style="background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:10px; padding:.65rem;">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:.4rem; margin-bottom:.45rem;">
+          <button class="btn purple sm" id="tunnelBtn">🌐 Bật HTTPS (TikTok LIVE Studio)</button>
           <button class="btn ghost sm" id="copyBtn">📋 Copy Link</button>
         </div>
-      </div>
-      <code id="overlayUrl"></code>
-      <div class="state" id="tunnelHint" style="margin-top:.35rem;">
-        OBS dùng được link local ngay. Nếu TikTok LIVE Studio báo lỗi URL, bấm <b>Bật link HTTPS</b> ở trên.
+        <code id="overlayUrl"></code>
+        <div class="state" id="tunnelHint" style="font-size:.78rem;">OBS dùng link local ngay. TikTok LIVE Studio bấm <b>Bật HTTPS</b>.</div>
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between; margin-bottom:.65rem;">
-      <div class="label">🎶 Hàng chờ bài hát (<span id="qCount">0</span>)</div>
-      <button class="btn danger sm" id="clearBtn">🗑 Xóa hàng chờ</button>
+  <div class="grid2">
+    <!-- Blacklist -->
+    <div class="card">
+      <div class="label" style="margin-bottom:.55rem;">🛡️ Bộ lọc chặn (Blacklist)</div>
+      <form id="kwForm" style="display:flex; gap:.4rem; margin-bottom:.45rem;">
+        <input id="kwInput" type="text" placeholder="Chặn từ khóa / tên bài / ca sĩ..." style="flex:1;" />
+        <button class="btn ghost sm" type="submit">Chặn từ</button>
+      </form>
+      <div id="kwTags" class="tag-list"></div>
+      <form id="userForm" style="display:flex; gap:.4rem; margin-top:.75rem; margin-bottom:.45rem;">
+        <input id="userInput" type="text" placeholder="Chặn @username spam..." style="flex:1;" />
+        <button class="btn ghost sm" type="submit">Chặn user</button>
+      </form>
+      <div id="userTags" class="tag-list"></div>
     </div>
 
-    <form id="addForm" style="display:flex; gap:.5rem; margin-bottom:.75rem;">
-      <input id="addQuery" type="text" placeholder="Nhập tên bài hát hoặc dán link Spotify để thêm tay..." style="flex:1;" />
-      <button class="btn sm" type="submit">+ Thêm bài</button>
-    </form>
-    <div id="addMsg" class="state" style="margin-bottom:.5rem;"></div>
-    <div id="queueList" class="state">Chưa có bài nào trong hàng chờ.</div>
-  </div>
-
-  <div class="card" id="activityCard" style="display:none">
-    <div class="label" style="margin-bottom:.4rem;">Hoạt động gần đây</div>
-    <div id="activityList" class="state" style="line-height:1.7"></div>
+    <!-- History & Activity -->
+    <div class="card">
+      <div class="label" style="margin-bottom:.5rem;">🕘 Lịch sử phát gần đây</div>
+      <div id="historyList" class="state">Chưa có bài nào được phát.</div>
+      <div class="label" style="margin-top:.9rem; margin-bottom:.35rem;">📜 Hoạt động</div>
+      <div id="activityList" class="state" style="line-height:1.6; max-height:160px; overflow-y:auto;"></div>
+    </div>
   </div>
 
   <div class="foot">
-    <a href="/setup">⚙ Cài đặt tài khoản &amp; API</a> &nbsp;·&nbsp;
+    <a href="/setup">⚙ Cài đặt chế độ phát &amp; tài khoản</a> &nbsp;·&nbsp;
     <a href="#" id="stopBtn">⏻ Tắt bot</a>
   </div>
 </div>
 
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
   const els = {
+    modeBadge: document.getElementById('modeBadge'),
+    rulesSummary: document.getElementById('rulesSummary'),
+    plLabel: document.getElementById('plLabel'),
+    npText: document.getElementById('npText'),
+    spBtn: document.getElementById('spBtn'),
+    skipBtn: document.getElementById('skipBtn'),
+    ytPlayerCard: document.getElementById('ytPlayerCard'),
+    ytToggleBtn: document.getElementById('ytToggleBtn'),
+    ytNextBtn: document.getElementById('ytNextBtn'),
     ovTheme: document.getElementById('ovTheme'),
     ovMax: document.getElementById('ovMax'),
     ovWidth: document.getElementById('ovWidth'),
@@ -158,18 +195,99 @@
     copyBtn: document.getElementById('copyBtn'),
     tunnelBtn: document.getElementById('tunnelBtn'),
     tunnelHint: document.getElementById('tunnelHint'),
-    skipBtn: document.getElementById('skipBtn'),
     clearBtn: document.getElementById('clearBtn'),
     addForm: document.getElementById('addForm'),
     addQuery: document.getElementById('addQuery'),
     addMsg: document.getElementById('addMsg'),
     queueList: document.getElementById('queueList'),
     qCount: document.getElementById('qCount'),
+    kwForm: document.getElementById('kwForm'),
+    kwInput: document.getElementById('kwInput'),
+    kwTags: document.getElementById('kwTags'),
+    userForm: document.getElementById('userForm'),
+    userInput: document.getElementById('userInput'),
+    userTags: document.getElementById('userTags'),
+    historyList: document.getElementById('historyList'),
+    activityList: document.getElementById('activityList'),
   };
 
   let publicOrigin = null;
   let currentTunnelStatus = 'idle';
+  let currentMode = 'youtube';
 
+  // ── Built-in YouTube IFrame Player ────────────────────────────────────────
+  let ytPlayer = null;
+  let ytApiReady = false;
+  let loadedVideoId = null;
+  let pendingVideoId = null;
+
+  window.onYouTubeIframeAPIReady = function () {
+    ytApiReady = true;
+    ensureYtPlayer();
+  };
+
+  function ensureYtPlayer() {
+    if (!ytApiReady || ytPlayer || currentMode !== 'youtube') return;
+    ytPlayer = new YT.Player('ytPlayer', {
+      width: '100%',
+      height: '100%',
+      playerVars: { autoplay: 1, rel: 0, modestbranding: 1 },
+      events: {
+        onReady: () => {
+          if (pendingVideoId) {
+            loadYouTubeVideo(pendingVideoId);
+            pendingVideoId = null;
+          }
+        },
+        onStateChange: (ev) => {
+          if (ev.data === YT.PlayerState.ENDED) {
+            loadedVideoId = null;
+            fetch('/api/player/ended', { method: 'POST' }).then(() => refresh());
+          } else if (ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.PAUSED) {
+            syncYtProgress();
+          }
+        },
+        onError: () => {
+          // Video blocked from embed or unavailable — skip automatically so music keeps playing
+          loadedVideoId = null;
+          fetch('/api/player/ended', { method: 'POST' }).then(() => refresh());
+        },
+      },
+    });
+  }
+
+  function loadYouTubeVideo(videoId) {
+    if (!videoId || videoId === loadedVideoId) return;
+    if (!ytPlayer || typeof ytPlayer.loadVideoById !== 'function') {
+      pendingVideoId = videoId;
+      ensureYtPlayer();
+      return;
+    }
+    loadedVideoId = videoId;
+    ytPlayer.loadVideoById(videoId);
+  }
+
+  function syncYtProgress() {
+    if (currentMode !== 'youtube' || !ytPlayer || typeof ytPlayer.getPlayerState !== 'function') return;
+    const st = ytPlayer.getPlayerState();
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.PAUSED) return;
+    const progressMs = Math.floor((ytPlayer.getCurrentTime() || 0) * 1000);
+    const durationMs = Math.floor((ytPlayer.getDuration() || 0) * 1000);
+    fetch('/api/player/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isPlaying: st === YT.PlayerState.PLAYING, progressMs, durationMs }),
+    }).catch(() => {});
+  }
+  setInterval(syncYtProgress, 2000);
+
+  els.ytToggleBtn.addEventListener('click', () => {
+    if (!ytPlayer || typeof ytPlayer.getPlayerState !== 'function') return;
+    if (ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+    else ytPlayer.playVideo();
+  });
+
+  // ── Overlay URL builder ───────────────────────────────────────────────────
   function buildOverlayUrl(forceDemo) {
     const q = new URLSearchParams();
     q.set('theme', els.ovTheme.value);
@@ -178,8 +296,7 @@
     q.set('scale', els.ovScale.value);
     if (els.ovHideEmpty.checked) q.set('hideEmpty', '1');
     if (forceDemo || els.ovDemo.checked) q.set('demo', '1');
-    const origin = publicOrigin || location.origin;
-    return `${origin}/overlay?${q.toString()}`;
+    return `${publicOrigin || location.origin}/overlay?${q.toString()}`;
   }
 
   function syncOverlayUrls() {
@@ -203,22 +320,23 @@
   });
 
   els.tunnelBtn.addEventListener('click', async () => {
-    const endpoint = currentTunnelStatus === 'active' || currentTunnelStatus === 'starting'
-      ? '/api/tunnel/stop'
-      : '/api/tunnel/start';
-    await fetch(endpoint, { method: 'POST' });
+    const ep = currentTunnelStatus === 'active' || currentTunnelStatus === 'starting'
+      ? '/api/tunnel/stop' : '/api/tunnel/start';
+    await fetch(ep, { method: 'POST' });
     refresh();
   });
 
-  els.skipBtn.addEventListener('click', async () => {
+  async function doSkip() {
     const res = await fetch('/api/queue/skip', { method: 'POST' });
     const data = await res.json();
     els.addMsg.textContent = data.message || '';
     refresh();
-  });
+  }
+  els.skipBtn.addEventListener('click', doSkip);
+  els.ytNextBtn.addEventListener('click', doSkip);
 
   els.clearBtn.addEventListener('click', async () => {
-    if (!confirm('Xóa toàn bộ danh sách hàng chờ trên overlay?')) return;
+    if (!confirm('Xóa toàn bộ hàng chờ?')) return;
     await fetch('/api/queue/clear', { method: 'POST' });
     refresh();
   });
@@ -227,7 +345,7 @@
     e.preventDefault();
     const query = els.addQuery.value.trim();
     if (!query) return;
-    els.addMsg.textContent = 'Đang tìm & thêm bài vào Spotify...';
+    els.addMsg.textContent = 'Đang tìm & thêm bài...';
     const res = await fetch('/api/queue/add', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -239,21 +357,53 @@
     refresh();
   });
 
-  function set(id, cls, text) {
-    const dot = document.getElementById(id + 'Dot');
-    dot.className = 'dot' + (cls ? ' ' + cls : '');
-    document.getElementById(id + 'State').textContent = text;
-  }
-
-  let stopped = false;
-  document.getElementById('stopBtn').addEventListener('click', async (e) => {
+  // Blacklist handlers
+  els.kwForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!confirm('Tắt bot Song Request?')) return;
-    try { await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); } catch {}
-    stopped = true;
-    set('tk', '', 'Đã tắt bot');
-    set('sp', '', 'Đã tắt bot');
+    const value = els.kwInput.value.trim();
+    if (!value) return;
+    await fetch('/api/blacklist/keyword', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    });
+    els.kwInput.value = '';
+    refresh();
   });
+
+  els.userForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = els.userInput.value.trim();
+    if (!value) return;
+    await fetch('/api/blacklist/user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    });
+    els.userInput.value = '';
+    refresh();
+  });
+
+  function renderTags(container, items, endpoint) {
+    container.textContent = '';
+    for (const val of items || []) {
+      const span = document.createElement('span');
+      span.className = 'tag';
+      span.textContent = val + ' ';
+      const btn = document.createElement('button');
+      btn.textContent = '×';
+      btn.addEventListener('click', async () => {
+        await fetch(endpoint, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ value: val }),
+        });
+        refresh();
+      });
+      span.appendChild(btn);
+      container.appendChild(span);
+    }
+  }
 
   function renderQueue(items) {
     els.qCount.textContent = String(items.length);
@@ -265,13 +415,31 @@
     items.forEach((req, idx) => {
       const row = document.createElement('div');
       row.className = 'queue-row';
+
       const left = document.createElement('div');
       left.style.minWidth = '0';
-      left.innerHTML = `<b>#${idx + 1}</b> <span></span> <span style="color:var(--muted)">— </span><span style="color:var(--purple);font-weight:600"></span>`;
-      const spans = left.querySelectorAll('span');
+      const vipHtml = req.isPriority ? '<span class="vip-pill">👑 VIP</span>' : '';
+      left.innerHTML = `${vipHtml}<b>#${idx + 1}</b> <span></span> <span style="color:var(--muted)"></span> <span style="color:var(--purple);font-weight:600"></span>`;
+      const spans = left.querySelectorAll('span:not(.vip-pill)');
       spans[0].textContent = req.title;
-      spans[1].textContent = `— ${req.artist}`;
+      spans[1].textContent = req.artist ? `— ${req.artist}` : '';
       spans[2].textContent = `@${req.requestedBy}`;
+
+      const actions = document.createElement('div');
+      actions.style.display = 'flex';
+      actions.style.gap = '.35rem';
+      actions.style.flexShrink = '0';
+
+      if (idx > 0) {
+        const upBtn = document.createElement('button');
+        upBtn.className = 'btn gold sm';
+        upBtn.textContent = '⬆ VIP';
+        upBtn.addEventListener('click', async () => {
+          await fetch('/api/queue/' + encodeURIComponent(req.id) + '/promote', { method: 'POST' });
+          refresh();
+        });
+        actions.appendChild(upBtn);
+      }
 
       const delBtn = document.createElement('button');
       delBtn.className = 'btn danger sm';
@@ -280,29 +448,84 @@
         await fetch('/api/queue/' + encodeURIComponent(req.id), { method: 'DELETE' });
         refresh();
       });
+      actions.appendChild(delBtn);
 
       row.appendChild(left);
-      row.appendChild(delBtn);
+      row.appendChild(actions);
       els.queueList.appendChild(row);
     });
   }
 
+  function renderHistory(items) {
+    if (!items || items.length === 0) {
+      els.historyList.textContent = 'Chưa có bài nào được phát.';
+      return;
+    }
+    els.historyList.textContent = '';
+    for (const h of items.slice(0, 6)) {
+      const row = document.createElement('div');
+      row.className = 'queue-row';
+      const left = document.createElement('div');
+      left.style.fontSize = '.82rem';
+      left.textContent = `${h.title} — @${h.requestedBy}`;
+      const btn = document.createElement('button');
+      btn.className = 'btn ghost sm';
+      btn.textContent = 'Phát lại';
+      btn.addEventListener('click', async () => {
+        const query = h.videoId ? `https://youtu.be/${h.videoId}` : `${h.title} ${h.artist}`;
+        await fetch('/api/queue/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+        });
+        refresh();
+      });
+      row.appendChild(left);
+      row.appendChild(btn);
+      els.historyList.appendChild(row);
+    }
+  }
+
+  function setDot(id, cls, text) {
+    document.getElementById(id + 'Dot').className = 'dot' + (cls ? ' ' + cls : '');
+    document.getElementById(id + 'State').textContent = text;
+  }
+
+  let stopped = false;
+  document.getElementById('stopBtn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!confirm('Tắt bot Song Request?')) return;
+    try { await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' } }); } catch {}
+    stopped = true;
+    setDot('tk', '', 'Đã tắt bot');
+    setDot('pl', '', 'Đã tắt bot');
+  });
+
   const KIND_ICON = { ok: '✓', warn: '⚠', error: '✗' };
   function renderActivity(items) {
-    const card = document.getElementById('activityCard');
-    if (!items || items.length === 0) { card.style.display = 'none'; return; }
-    card.style.display = '';
-    const list = document.getElementById('activityList');
-    list.textContent = '';
-    for (const ev of items.slice(0, 8)) {
+    els.activityList.textContent = '';
+    for (const ev of (items || []).slice(0, 12)) {
       const line = document.createElement('div');
       const time = new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       line.textContent = `${KIND_ICON[ev.kind] || '•'} ${time}  ${ev.text}`;
       if (ev.kind === 'warn') line.style.color = 'var(--warn)';
       if (ev.kind === 'error') line.style.color = '#ff8080';
-      list.appendChild(line);
+      els.activityList.appendChild(line);
     }
   }
+
+  const socket = io();
+  socket.on('nowplaying:update', (np) => {
+    if (currentMode === 'youtube') {
+      if (np && np.videoId) loadYouTubeVideo(np.videoId);
+      else if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+        loadedVideoId = null;
+        ytPlayer.stopVideo();
+      }
+    }
+    refresh();
+  });
+  socket.on('queue:update', () => refresh());
 
   async function refresh() {
     if (stopped) return;
@@ -310,60 +533,80 @@
     try {
       s = await (await fetch('/api/status', { cache: 'no-store' })).json();
     } catch {
-      set('tk', '', 'Bot chưa chạy');
-      set('sp', '', 'Bot chưa chạy');
+      setDot('tk', '', 'Bot chưa chạy');
+      setDot('pl', '', 'Bot chưa chạy');
       return;
     }
     if (s.needsSetup) { location.href = '/setup'; return; }
-    document.getElementById('portText').textContent = String(s.port || 8888);
 
-    if (s.tiktokConnected) {
-      set('tk', 'ok', `Đã kết nối LIVE @${s.tiktokUsername} — đang đọc bình luận`);
-    } else {
-      set('tk', 'warn', `@${s.tiktokUsername} — đang chờ bạn lên LIVE (tự động kết nối)`);
+    currentMode = s.playerMode || 'youtube';
+    els.modeBadge.textContent = currentMode === 'youtube' ? '▶ YOUTUBE (MIỄN PHÍ)' : '🟢 SPOTIFY PREMIUM';
+    els.ytPlayerCard.style.display = currentMode === 'youtube' ? '' : 'none';
+    if (currentMode === 'youtube') {
+      ensureYtPlayer();
+      if (s.nowPlaying && s.nowPlaying.videoId) loadYouTubeVideo(s.nowPlaying.videoId);
     }
 
-    const spBtn = document.getElementById('spBtn');
-    const np = document.getElementById('np');
-    if (s.spotifyAuthorized) {
-      set('sp', 'ok', 'Đã kết nối Spotify');
-      spBtn.style.display = 'none';
-      if (s.nowPlaying) {
-        np.innerHTML = 'Đang phát: <b></b>';
-        np.querySelector('b').textContent = `${s.nowPlaying.title} — ${s.nowPlaying.artist}`;
-      } else {
-        np.textContent = 'Chưa có nhạc phát — hãy bấm Play trên Spotify.';
-      }
+    if (s.tiktokConnected) {
+      setDot('tk', 'ok', `Đã kết nối LIVE @${s.tiktokUsername}`);
     } else {
-      set('sp', 'warn', 'Chưa kết nối Spotify — bấm nút bên dưới');
-      spBtn.style.display = 'inline-flex';
-      np.textContent = '';
+      setDot('tk', 'warn', `@${s.tiktokUsername} — đang chờ lên LIVE`);
+    }
+
+    const voteText = s.voteSkip && s.voteSkip.required > 0
+      ? `Vote !skip: ${s.voteSkip.current}/${s.voteSkip.required}` : 'Vote !skip: tắt';
+    const giftText = s.giftPriorityMinCoins > 0
+      ? `👑 Quà >= ${s.giftPriorityMinCoins} xu lên VIP` : 'VIP quà: tắt';
+    els.rulesSummary.textContent = `Lệnh: ${s.commandPrefix} <tên bài> • ${giftText} • ${voteText}`;
+
+    if (currentMode === 'youtube') {
+      els.plLabel.textContent = 'YouTube Web Player';
+      setDot('pl', 'ok', 'Sẵn sàng phát trực tiếp (không cần Spotify Premium)');
+      els.spBtn.style.display = 'none';
+      els.npText.textContent = s.nowPlaying
+        ? `Đang phát: ${s.nowPlaying.title} (@${s.nowPlaying.requestedBy || 'auto'})`
+        : 'Chưa có bài đang phát — hãy thử thêm 1 bài bên dưới!';
+    } else {
+      els.plLabel.textContent = 'Spotify Premium';
+      if (s.spotifyAuthorized) {
+        setDot('pl', 'ok', 'Đã kết nối Spotify');
+        els.spBtn.style.display = 'none';
+        els.npText.textContent = s.nowPlaying
+          ? `Đang phát: ${s.nowPlaying.title} — ${s.nowPlaying.artist}`
+          : 'Chưa có nhạc phát — hãy bấm Play trên Spotify.';
+      } else {
+        setDot('pl', 'warn', 'Chưa đăng nhập Spotify');
+        els.spBtn.style.display = 'inline-flex';
+        els.npText.textContent = '';
+      }
     }
 
     currentTunnelStatus = s.tunnelStatus || 'idle';
-    if (s.publicOverlayOrigin !== publicOrigin) {
+    if ((s.publicOverlayOrigin || null) !== publicOrigin) {
       publicOrigin = s.publicOverlayOrigin || null;
       syncOverlayUrls();
     }
     if (currentTunnelStatus === 'active') {
       els.tunnelBtn.textContent = '🔌 Tắt link HTTPS';
-      els.tunnelHint.textContent = 'Đang bật Cloudflare HTTPS Tunnel — dán link trên trực tiếp vào TikTok LIVE Studio.';
+      els.tunnelHint.textContent = 'Cloudflare HTTPS sẵn sàng — dán link trên vào TikTok LIVE Studio.';
     } else if (currentTunnelStatus === 'starting') {
-      els.tunnelBtn.textContent = '⏳ Đang tạo link HTTPS...';
-      els.tunnelHint.textContent = 'Đang kết nối Cloudflare Tunnel, chờ vài giây...';
+      els.tunnelBtn.textContent = '⏳ Đang tạo HTTPS...';
     } else {
-      els.tunnelBtn.textContent = '🌐 Bật link HTTPS (cho TikTok LIVE Studio)';
+      els.tunnelBtn.textContent = '🌐 Bật HTTPS (TikTok LIVE Studio)';
       els.tunnelHint.textContent = s.tunnelError
         ? `Lỗi tunnel: ${s.tunnelError}`
-        : 'OBS dùng được link local ngay. Nếu TikTok LIVE Studio báo lỗi URL, bấm Bật link HTTPS ở trên.';
+        : 'OBS dùng link local ngay. TikTok LIVE Studio bấm Bật HTTPS.';
     }
 
     renderQueue(s.queue || []);
+    renderTags(els.kwTags, s.blacklist?.keywords, '/api/blacklist/keyword');
+    renderTags(els.userTags, s.blacklist?.users, '/api/blacklist/user');
+    renderHistory(s.history || []);
     renderActivity(s.activity || []);
   }
 
   refresh();
-  setInterval(refresh, 2000);
+  setInterval(refresh, 3000);
 </script>
 </body>
 </html>

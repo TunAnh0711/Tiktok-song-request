@@ -7,18 +7,17 @@ import { Tunnel } from 'cloudflared';
 import { env, needsSetup, setupMissing } from '../config/env.js';
 import { currentSettings, saveSettings, scheduleRestart } from '../config/settings.js';
 import { exchangeCodeForTokens, getAuthorizeUrl, isAuthorized } from '../spotify/auth.js';
+import {
+  addBannedUser,
+  addBlacklistKeyword,
+  getBlacklist,
+  getHistory,
+  removeBannedUser,
+  removeBlacklistKeyword,
+} from '../store/data.js';
 import { openBrowser } from '../util/browser.js';
 import { recentActivity } from './activity.js';
-import type { NowPlaying, SongRequest } from '../types/index.js';
-
-/**
- * Express + Socket.IO server. Serves the overlay, the status dashboard, the
- * first-run setup wizard, and the Spotify OAuth callback — and pushes queue /
- * now-playing updates to every connected overlay in real time.
- *
- * Bound to 127.0.0.1 only: the settings API reads and writes credentials, so
- * nothing outside this machine may reach it.
- */
+import type { NowPlaying, PlayerMode, SongRequest, VoteSkipState } from '../types/index.js';
 
 const dirName = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(dirName, '../../public');
@@ -26,27 +25,35 @@ const BIND_HOST = '127.0.0.1';
 
 const QUEUE_UPDATE_EVENT = 'queue:update';
 const NOWPLAYING_UPDATE_EVENT = 'nowplaying:update';
-/** Lets the HTTP response flush before the process exits. */
+const VOTESKIP_UPDATE_EVENT = 'voteskip:update';
+const OVERLAY_TOAST_EVENT = 'overlay:toast';
 const SHUTDOWN_DELAY_MS = 300;
-/** Long enough for the "already running" browser open to spawn before we exit. */
 const ALREADY_RUNNING_EXIT_DELAY_MS = 2500;
 
-/** State accessors main.ts provides so the server can report and snapshot. */
 export interface ServerDeps {
   getQueue: () => SongRequest[];
   getNowPlaying: () => NowPlaying | null;
+  getVoteSkip: () => VoteSkipState;
   isTikTokConnected: () => boolean;
-  onAddManualRequest?: (query: string, requestedBy?: string) => Promise<{ ok: boolean; message: string }>;
+  onAddManualRequest?: (
+    query: string,
+    requestedBy?: string,
+    isPriority?: boolean,
+  ) => Promise<{ ok: boolean; message: string }>;
   onSkipCurrent?: () => Promise<{ ok: boolean; message: string }>;
   onRemoveQueueItem?: (id: string) => boolean;
+  onPromoteQueueItem?: (id: string) => boolean;
   onClearQueue?: () => void;
+  onPlayerEnded?: () => void;
+  onPlayerSync?: (payload: { isPlaying?: boolean; progressMs?: number; durationMs?: number }) => void;
 }
 
-/** What startServer() hands back so main.ts can push updates. */
 export interface ServerHandle {
   io: SocketIOServer;
   emitQueueUpdate: (list: SongRequest[]) => void;
   emitNowPlaying: (nowPlaying: NowPlaying | null) => void;
+  emitVoteSkip: (state: VoteSkipState) => void;
+  emitToast: (text: string, kind?: 'info' | 'vip' | 'skip') => void;
 }
 
 export function startServer(deps: ServerDeps): ServerHandle {
@@ -54,7 +61,7 @@ export function startServer(deps: ServerDeps): ServerHandle {
   const httpServer = createServer(app);
   const io = new SocketIOServer(httpServer);
 
-  // Guard /api against DNS-rebinding: the Host header must be a local origin.
+  // Guard /api against DNS-rebinding & public tunnel access: only local Host allowed.
   const LOCAL_HOSTS = new Set([
     `127.0.0.1:${env.PORT}`,
     `localhost:${env.PORT}`,
@@ -79,6 +86,7 @@ export function startServer(deps: ServerDeps): ServerHandle {
   app.get('/overlay', servePage('overlay.html'));
   app.use('/public', express.static(PUBLIC_DIR));
 
+  // ── Cloudflare Quick Tunnel (HTTPS for TikTok LIVE Studio) ────────────────
   let activeTunnel: Tunnel | null = null;
   let publicOverlayOrigin: string | null = null;
   let tunnelStatus: 'idle' | 'starting' | 'active' | 'error' = 'idle';
@@ -87,7 +95,11 @@ export function startServer(deps: ServerDeps): ServerHandle {
   function stopHttpsTunnel(): void {
     if (!activeTunnel) return;
     try {
-      const t = activeTunnel as unknown as { stop?: () => void; _stop?: () => void; process?: { kill: () => void } };
+      const t = activeTunnel as unknown as {
+        stop?: () => void;
+        _stop?: () => void;
+        process?: { kill: () => void };
+      };
       if (typeof t.stop === 'function') t.stop();
       else if (typeof t._stop === 'function') t._stop();
       else if (t.process) t.process.kill();
@@ -131,22 +143,27 @@ export function startServer(deps: ServerDeps): ServerHandle {
     }
   }
 
-  // ── Status + settings API (dashboard/wizard) ──────────────────────────────
+  // ── Status & Settings API ─────────────────────────────────────────────────
   app.get('/api/status', (_req, res) => {
     res.json({
       needsSetup,
       setupMissing,
+      playerMode: env.PLAYER_MODE,
       tiktokUsername: env.TIKTOK_USERNAME,
       tiktokConnected: deps.isTikTokConnected(),
       spotifyAuthorized: isAuthorized(),
       nowPlaying: deps.getNowPlaying(),
       queue: deps.getQueue(),
       queueLength: deps.getQueue().length,
+      voteSkip: deps.getVoteSkip(),
+      giftPriorityMinCoins: env.GIFT_PRIORITY_MIN_COINS,
       commandPrefix: env.COMMAND_PREFIX,
       port: env.PORT,
       tunnelStatus,
       publicOverlayOrigin,
       tunnelError,
+      blacklist: getBlacklist(),
+      history: getHistory().slice(0, 20),
       activity: recentActivity(),
     });
   });
@@ -161,41 +178,101 @@ export function startServer(deps: ServerDeps): ServerHandle {
     res.json({ ok: true, tunnelStatus });
   });
 
+  // ── Queue & Player Control API ────────────────────────────────────────────
   app.post('/api/queue/add', async (req, res) => {
-    const body = req.body as { query?: unknown; requestedBy?: unknown } | undefined;
+    const body = req.body as { query?: unknown; requestedBy?: unknown; isPriority?: unknown } | undefined;
     const query = typeof body?.query === 'string' ? body.query.trim() : '';
-    const requestedBy = typeof body?.requestedBy === 'string' && body.requestedBy.trim()
-      ? body.requestedBy.trim().replace(/^@/, '')
-      : env.TIKTOK_USERNAME || 'streamer';
+    const requestedBy =
+      typeof body?.requestedBy === 'string' && body.requestedBy.trim()
+        ? body.requestedBy.trim().replace(/^@/, '')
+        : env.TIKTOK_USERNAME || 'streamer';
+    const isPriority = Boolean(body?.isPriority);
     if (!query) {
-      res.status(400).json({ ok: false, message: 'Please enter a song name or Spotify link.' });
+      res.status(400).json({ ok: false, message: 'Vui lòng nhập tên bài hát hoặc link.' });
       return;
     }
     if (!deps.onAddManualRequest) {
-      res.status(503).json({ ok: false, message: 'Bot is not started yet.' });
+      res.status(503).json({ ok: false, message: 'Bot chưa khởi động.' });
       return;
     }
-    const result = await deps.onAddManualRequest(query, requestedBy);
+    const result = await deps.onAddManualRequest(query, requestedBy, isPriority);
     res.status(result.ok ? 200 : 400).json(result);
   });
 
   app.post('/api/queue/skip', async (_req, res) => {
     if (!deps.onSkipCurrent) {
-      res.status(503).json({ ok: false, message: 'Bot is not started yet.' });
+      res.status(503).json({ ok: false, message: 'Bot chưa khởi động.' });
       return;
     }
     const result = await deps.onSkipCurrent();
     res.status(result.ok ? 200 : 400).json(result);
   });
 
+  app.post('/api/queue/:id/promote', (req, res) => {
+    const ok = deps.onPromoteQueueItem ? deps.onPromoteQueueItem(req.params.id) : false;
+    res.json({ ok });
+  });
+
   app.delete('/api/queue/:id', (req, res) => {
-    const removed = deps.onRemoveQueueItem ? deps.onRemoveQueueItem(req.params.id) : false;
-    res.json({ ok: removed });
+    const ok = deps.onRemoveQueueItem ? deps.onRemoveQueueItem(req.params.id) : false;
+    res.json({ ok });
   });
 
   app.post('/api/queue/clear', (_req, res) => {
     deps.onClearQueue?.();
     res.json({ ok: true });
+  });
+
+  app.post('/api/player/ended', (_req, res) => {
+    deps.onPlayerEnded?.();
+    res.json({ ok: true });
+  });
+
+  app.post('/api/player/sync', (req, res) => {
+    const body = req.body as { isPlaying?: unknown; progressMs?: unknown; durationMs?: unknown } | undefined;
+    deps.onPlayerSync?.({
+      isPlaying: typeof body?.isPlaying === 'boolean' ? body.isPlaying : undefined,
+      progressMs: typeof body?.progressMs === 'number' ? body.progressMs : undefined,
+      durationMs: typeof body?.durationMs === 'number' ? body.durationMs : undefined,
+    });
+    res.json({ ok: true });
+  });
+
+  // ── Blacklist & History API ───────────────────────────────────────────────
+  app.get('/api/blacklist', (_req, res) => {
+    res.json(getBlacklist());
+  });
+
+  app.post('/api/blacklist/keyword', (req, res) => {
+    const kw = typeof (req.body as { value?: unknown })?.value === 'string'
+      ? (req.body as { value: string }).value
+      : '';
+    res.json({ ok: addBlacklistKeyword(kw), blacklist: getBlacklist() });
+  });
+
+  app.delete('/api/blacklist/keyword', (req, res) => {
+    const kw = typeof (req.body as { value?: unknown })?.value === 'string'
+      ? (req.body as { value: string }).value
+      : '';
+    res.json({ ok: removeBlacklistKeyword(kw), blacklist: getBlacklist() });
+  });
+
+  app.post('/api/blacklist/user', (req, res) => {
+    const u = typeof (req.body as { value?: unknown })?.value === 'string'
+      ? (req.body as { value: string }).value
+      : '';
+    res.json({ ok: addBannedUser(u), blacklist: getBlacklist() });
+  });
+
+  app.delete('/api/blacklist/user', (req, res) => {
+    const u = typeof (req.body as { value?: unknown })?.value === 'string'
+      ? (req.body as { value: string }).value
+      : '';
+    res.json({ ok: removeBannedUser(u), blacklist: getBlacklist() });
+  });
+
+  app.get('/api/history', (_req, res) => {
+    res.json(getHistory());
   });
 
   app.post('/api/shutdown', (_req, res) => {
@@ -215,15 +292,27 @@ export function startServer(deps: ServerDeps): ServerHandle {
       res.status(400).json({ error: 'Invalid request body.' });
       return;
     }
-    const value = (key: string): string => {
-      const raw = (body as Record<string, unknown>)[key];
-      return typeof raw === 'string' ? raw : '';
+    const rec = body as Record<string, unknown>;
+    const str = (key: string, fallback = ''): string =>
+      typeof rec[key] === 'string' ? rec[key] : fallback;
+    const num = (key: string, fallback: number): number => {
+      const n = Number(rec[key]);
+      return Number.isFinite(n) ? n : fallback;
     };
+
+    const mode: PlayerMode = str('playerMode') === 'spotify' ? 'spotify' : 'youtube';
     const error = saveSettings({
-      tiktokUsername: value('tiktokUsername'),
-      eulerApiKey: value('eulerApiKey'),
-      spotifyClientId: value('spotifyClientId'),
-      spotifyClientSecret: value('spotifyClientSecret'),
+      playerMode: mode,
+      tiktokUsername: str('tiktokUsername'),
+      eulerApiKey: str('eulerApiKey'),
+      spotifyClientId: str('spotifyClientId'),
+      spotifyClientSecret: str('spotifyClientSecret'),
+      commandPrefix: str('commandPrefix', env.COMMAND_PREFIX),
+      userCooldownSeconds: num('userCooldownSeconds', env.USER_COOLDOWN_SECONDS),
+      giftPriorityMinCoins: num('giftPriorityMinCoins', env.GIFT_PRIORITY_MIN_COINS),
+      voteSkipThreshold: num('voteSkipThreshold', env.VOTE_SKIP_THRESHOLD),
+      maxSongDurationMinutes: num('maxSongDurationMinutes', env.MAX_SONG_DURATION_MINUTES),
+      modUsernames: str('modUsernames', env.MOD_USERNAMES.join(', ')),
     });
     if (error) {
       res.status(400).json({ error });
@@ -261,18 +350,15 @@ export function startServer(deps: ServerDeps): ServerHandle {
       });
   });
 
-  // ── Realtime ─────────────────────────────────────────────────────────────
+  // ── Realtime Socket.IO ────────────────────────────────────────────────────
   io.on('connection', (socket) => {
-    // Hand the new overlay the current state right away so it isn't blank until
-    // the next update.
     socket.emit(QUEUE_UPDATE_EVENT, deps.getQueue());
     socket.emit(NOWPLAYING_UPDATE_EVENT, deps.getNowPlaying());
+    socket.emit(VOTESKIP_UPDATE_EVENT, deps.getVoteSkip());
   });
 
   const base = `http://127.0.0.1:${env.PORT}`;
 
-  // A second double-click while the bot runs should behave like "show me the
-  // app": open the existing instance's dashboard and quietly bow out.
   httpServer.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') {
       console.log('[server] the bot is already running - opening its dashboard instead.');
@@ -285,19 +371,20 @@ export function startServer(deps: ServerDeps): ServerHandle {
   });
 
   httpServer.listen(env.PORT, BIND_HOST, () => {
-    console.log(`[server] listening on ${base}`);
-    console.log(`[server] dashboard  -> ${base}/`);
-    console.log(`[server] overlay for LIVE Studio -> ${base}/overlay`);
+    console.log(`[server] listening on ${base} (mode: ${env.PLAYER_MODE.toUpperCase()})`);
+    console.log(`[server] dashboard -> ${base}/`);
+    console.log(`[server] overlay   -> ${base}/overlay`);
   });
 
   return {
     io,
     emitQueueUpdate: (list) => io.emit(QUEUE_UPDATE_EVENT, list),
     emitNowPlaying: (nowPlaying) => io.emit(NOWPLAYING_UPDATE_EVENT, nowPlaying),
+    emitVoteSkip: (state) => io.emit(VOTESKIP_UPDATE_EVENT, state),
+    emitToast: (text, kind = 'info') => io.emit(OVERLAY_TOAST_EVENT, { text, kind }),
   };
 }
 
-/** Tiny HTML page for the OAuth callback responses. */
 function page(title: string, body: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
 <style>body{font-family:system-ui,sans-serif;background:#121212;color:#fff;display:grid;place-items:center;height:100vh;margin:0}
